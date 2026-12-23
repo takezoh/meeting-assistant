@@ -12,6 +12,7 @@
 //! | `linked` | Choosing whether to detect and record via the OS or the extension | None (goes through ports) |
 //! | `worker` | Loop that advances detection periodically and handles instructions | Only the passage of time |
 //! | `panel::view` | What the status panel and tray icon show, and what the panel's buttons ask for | None |
+//! | `paths` | The recordings folder for a configuration and the `--show-paths` report | None |
 //! | `adapters` | Implementations of core's ports (clock, storage, config file) | Files, clock |
 //! | `platform` | Per-OS implementations | OS APIs |
 //! | `composition`, `tray`, `panel::window`, `diagnostics`, `logging` | Wiring and interaction with the user | Yes |
@@ -29,6 +30,7 @@ mod install;
 mod linked;
 mod logging;
 mod panel;
+mod paths;
 mod platform;
 mod recording;
 mod tray;
@@ -106,11 +108,17 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    let custom_config = config_override.is_some();
+    let (config_path, log_directory) = locations(config_override);
+    // `--show-paths` is a read-only report for another program: it writes only to the standard handles it was given
+    // and never opens the log or shows a dialog.
+    if command == Command::ShowPaths {
+        return show_paths(&config_path);
+    }
     // A configuration of its own is how a development build runs beside the installed app, so it never offers to
     // install itself.
     let offers_installation =
-        command == Command::Run && config_override.is_none() && install::offers_installation(&PlatformInstaller);
-    let (config_path, log_directory) = locations(config_override);
+        command == Command::Run && !custom_config && install::offers_installation(&PlatformInstaller);
 
     // When running resident, assume there is no output; report why startup failed in a dialog.
     let reporter = Reporter {
@@ -130,6 +138,7 @@ fn main() -> ExitCode {
             .and_then(|config| diagnostics::self_test(&config, keep, Duration::from_secs(seconds))),
         Command::Run if offers_installation => offer_installation(&reporter),
         Command::Run => load(&config_path, true).and_then(|config| run_tray(config, config_path, log_directory)),
+        Command::ShowPaths => unreachable!("show-paths is handled before logging starts"),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -189,14 +198,32 @@ fn quit(reporter: &Reporter) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Prints where recordings are saved as one JSON line on standard output. Reads the settings without changing
+/// anything and uses only the standard handles: no log, no dialog and no single-instance lock.
+fn show_paths(config_path: &std::path::Path) -> ExitCode {
+    let config = match adapters::config_file::read(config_path) {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("{}", format!("{error:#}").replace(['\r', '\n'], " "));
+            return ExitCode::FAILURE;
+        }
+    };
+    println!("{}", paths::report_json(&recordings_folder(&config)));
+    ExitCode::SUCCESS
+}
+
+/// The recordings folder for this configuration on this machine.
+fn recordings_folder(config: &Config) -> PathBuf {
+    let videos_directory = dirs::video_dir().unwrap_or_default();
+    let working_directory = std::env::current_dir().unwrap_or_default();
+    paths::recordings_folder(config, &videos_directory, &working_directory)
+}
+
 fn run_tray(config: Config, config_file: PathBuf, log_directory: PathBuf) -> anyhow::Result<()> {
     let Some(_instance) = platform::SingleInstance::acquire() else {
         anyhow::bail!("Meeting Assistant is already running");
     };
-    let output_directory = config
-        .output_directory
-        .clone()
-        .unwrap_or_else(|| dirs::video_dir().unwrap_or_default().join("MeetingAssistant"));
+    let output_directory = recordings_folder(&config);
 
     log::info!("Started. Config: {}", config_file.display());
     log::info!("Recording folder: {}", output_directory.display());

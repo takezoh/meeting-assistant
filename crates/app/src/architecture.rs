@@ -122,6 +122,7 @@ fn decision_modules_have_no_side_effects() {
     ];
     let pure = [
         "cli.rs",
+        "paths.rs",
         "apps/mod.rs",
         "apps/slack.rs",
         "bundle.rs",
