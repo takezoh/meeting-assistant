@@ -110,10 +110,13 @@ meeting-assistant --install            Install or update
 meeting-assistant --uninstall          Uninstall
 meeting-assistant --quit               Ask the running app to finalize its recording and exit
 meeting-assistant --probe              Print the current signals and how each rule evaluates
+meeting-assistant --show-paths         Print the recordings folder as one JSON line
 meeting-assistant --self-test [<path> [<seconds>]]
                                        Check that a recording can be made, five seconds unless <seconds> is given
 meeting-assistant --config <path> ...  Use another configuration file
 ```
+
+`--show-paths` is for another program, such as one that processes finished recordings: it writes its line to the output it is given and shows nothing when typed in a window without a pipe.
 
 ## macOS
 

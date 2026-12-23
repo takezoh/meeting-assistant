@@ -71,6 +71,7 @@ One process hosts the tray UI on the main thread, an engine thread that polls si
 | Module | Responsibility |
 | --- | --- |
 | `cli` | Argument parsing into an `Invocation`. Pure |
+| `paths` | The recordings folder for a configuration and the one-line `--show-paths` report. Pure |
 | `install` | The install, update and uninstall procedures, written against the `InstallSystem` port |
 | `recording/plan` | From a request and configuration: the video source, the two audio tracks (other side, microphone) with the source of each, and the output format; also the plan for the microphone alone. Pure |
 | `recording/fit` | Where a captured picture goes on the fixed canvas, for the Windows scaler: copied whole, cropped by the pixel an odd size loses, scaled down when larger, or centered at its own size when smaller. Pure |
