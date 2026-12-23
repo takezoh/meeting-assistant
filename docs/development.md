@@ -60,7 +60,7 @@ docs lint
 | --- | --- |
 | What the product promises and what it does not | [Product](../PRODUCT.md) |
 | First impression and value | [README](../README.md) |
-| Installation, extension setup, file locations, commands | [INSTALL](../INSTALL.md), `crates/app/src/install/`, `crates/app/src/cli.rs` |
+| Installation, extension setup, file locations, commands | [INSTALL](../INSTALL.md), `crates/app/src/install/`, `crates/app/src/cli.rs`, `crates/app/src/paths.rs` |
 | Configuration keys, rules and tuning | [Configuration](usage/configuration.md), `crates/core/src/config.rs`, `crates/core/src/rules.rs` |
 | Diagnosing a missing or incomplete recording | [Troubleshooting](usage/troubleshooting.md) |
 | Dependency direction, purity, ports and fakes | [Effect boundaries design](design/design-effect-boundaries.md), the two architecture tests |

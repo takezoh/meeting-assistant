@@ -68,6 +68,10 @@ prints, for this moment, the processes with an active microphone session, the wi
 - A longer `end_grace_seconds` keeps one file across short interruptions, for example when an app releases the microphone while you are muted, at the cost of a longer tail after the meeting.
 - Browser meetings have their own timings. A connected call does not come and go while you are muted, and the extension counts a call that is reconnecting as connected, so the recording can stop a second after you leave.
 
+## Where recordings are saved
+
+`meeting-assistant --show-paths` prints the folder the app records to with the current settings as one JSON line, `{"version":1,"recordings":"<absolute path>"}`, and changes nothing. Another program that works on finished recordings can use it to find that folder without a second setting of its own.
+
 ## Using another file
 
 `meeting-assistant --config <path>` reads that file instead and writes logs to a `logs` folder beside it. This is how a development build runs next to an installed copy's settings.
