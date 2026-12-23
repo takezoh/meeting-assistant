@@ -56,6 +56,19 @@ pub fn load_or_create(path: &Path) -> anyhow::Result<Loaded> {
     }
 }
 
+/// Reads the config without changing anything. A missing file gives the defaults and is not created; a file that
+/// cannot be read or is invalid is an error and is left as it is.
+pub fn read(path: &Path) -> anyhow::Result<Config> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Config::default()),
+        Err(error) => {
+            return Err(error).with_context(|| format!("cannot read config file: {}", path.display()));
+        }
+    };
+    Config::from_toml(&text).with_context(|| format!("config file has a problem: {}", path.display()))
+}
+
 fn write_defaults(path: &Path) -> anyhow::Result<()> {
     std::fs::write(path, Config::default_toml())
         .with_context(|| format!("cannot create config file: {}", path.display()))
@@ -94,6 +107,41 @@ mod tests {
             load_or_create(&path).unwrap().config,
             load_or_create(&path).unwrap().config
         );
+    }
+
+    #[test]
+    fn reading_a_missing_file_gives_the_defaults_without_creating_it() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("nested").join("config.toml");
+
+        assert_eq!(read(&path).unwrap(), Config::default());
+        assert!(!path.exists());
+        assert!(!root.path().join("nested").exists());
+    }
+
+    #[test]
+    fn reading_an_edited_file_leaves_it_as_it_is() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("config.toml");
+        let text = "version = 1\nend_grace_seconds = 30\n";
+        std::fs::write(&path, text).unwrap();
+
+        assert_eq!(read(&path).unwrap().end_grace_seconds, 30.0);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+    }
+
+    #[test]
+    fn reading_an_invalid_file_is_an_error_and_leaves_it_as_it_is() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("config.toml");
+        let text = "version = 1\nend_grace_seconds = -1\n";
+        std::fs::write(&path, text).unwrap();
+
+        let error = format!("{:#}", read(&path).unwrap_err());
+
+        assert!(error.contains("config.toml"), "{error}");
+        assert!(error.contains("end_grace_seconds"), "{error}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
     }
 
     #[test]

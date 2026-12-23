@@ -12,6 +12,7 @@ Usage: meeting-assistant [--config <path>] [<command>]
   --uninstall          Uninstall (the config file, logs, and recordings are kept)
   --quit               Ask the running resident app to finalize its recording and exit
   --probe              Show the current signals and the verdict of each rule
+  --show-paths         Print the recordings folder as one JSON line for another program
   --self-test [<path> [<seconds>]]
                        Check that a recording works, for 5 seconds unless <seconds> is given
                        (keeps the recording if <path> is given)
@@ -27,6 +28,8 @@ pub enum Command {
     Uninstall,
     Quit,
     Probe,
+    /// Print where recordings are saved as one JSON line and exit.
+    ShowPaths,
     /// Recording self-test. If a location is given, the recording is kept there.
     SelfTest {
         keep: Option<PathBuf>,
@@ -71,6 +74,7 @@ pub fn parse(arguments: impl IntoIterator<Item = String>) -> Result<Invocation, 
             "--uninstall" => Command::Uninstall,
             "--quit" => Command::Quit,
             "--probe" => Command::Probe,
+            "--show-paths" => Command::ShowPaths,
             "--self-test" => {
                 let keep = rest.next_if(|next| !next.starts_with("--")).map(PathBuf::from);
                 // A length can follow only a location, so that a number alone stays a location.
@@ -122,6 +126,7 @@ mod tests {
         assert_eq!(parse_words(&["--uninstall"]), command(Command::Uninstall));
         assert_eq!(parse_words(&["--quit"]), command(Command::Quit));
         assert_eq!(parse_words(&["--probe"]), command(Command::Probe));
+        assert_eq!(parse_words(&["--show-paths"]), command(Command::ShowPaths));
         assert_eq!(
             parse_words(&["--self-test"]),
             command(Command::SelfTest {
@@ -174,6 +179,12 @@ mod tests {
                 }
             })
         );
+        let show_paths = Ok(Invocation::Command {
+            config: Some("c.toml".into()),
+            command: Command::ShowPaths,
+        });
+        assert_eq!(parse_words(&["--config", "c.toml", "--show-paths"]), show_paths);
+        assert_eq!(parse_words(&["--show-paths", "--config", "c.toml"]), show_paths);
     }
 
     #[test]
@@ -192,6 +203,12 @@ mod tests {
         assert_eq!(parse_words(&["--bogus"]), Err(UsageError));
         assert_eq!(parse_words(&["--config"]), Err(UsageError), "missing location");
         assert_eq!(parse_words(&["--probe", "--quit"]), Err(UsageError), "two commands");
+        assert_eq!(
+            parse_words(&["--show-paths", "--probe"]),
+            Err(UsageError),
+            "--show-paths refuses another command"
+        );
+        assert_eq!(parse_words(&["--probe", "--show-paths"]), Err(UsageError));
         assert_eq!(parse_words(&["stray"]), Err(UsageError));
     }
 
