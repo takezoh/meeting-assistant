@@ -6,8 +6,10 @@
     Verifies the meeting-assistant executable with SHA-256 before building anything, builds the release
     meeting-minutes-runner, meeting-minutes-runner-watch and meeting-minutes programs, and writes one zip
     holding: meeting-minutes-runner.exe, meeting-minutes-runner-watch.exe, meeting-minutes.exe,
-    meeting-assistant.exe unchanged, and Setup.cmd. Setup.cmd runs `meeting-minutes-runner.exe setup --assistant "%~dp0meeting-assistant.exe"` and
-    waits for a key. The zip is written to <target>\windows\Meeting-Assistant-Minutes-<version>.zip and its path
+    meeting-assistant.exe unchanged, and Setup.cmd. Setup.cmd runs
+    `"%~dp0meeting-minutes-runner.exe" setup --assistant "%~dp0meeting-assistant.exe"` and waits for a key. It names the
+    runner by its folder, so it also starts where NoDefaultCurrentDirectoryInExePath keeps the current folder out of
+    the search. The zip is written to <target>\windows\Meeting-Assistant-Minutes-<version>.zip and its path
     is the last line of stdout. No installer runs and no registry value is written by this script.
 
 .PARAMETER AssistantExe
@@ -91,7 +93,7 @@ try {
     $setup = @(
         '@echo off'
         'cd /d "%~dp0"'
-        'meeting-minutes-runner.exe setup --assistant "%~dp0meeting-assistant.exe"'
+        '"%~dp0meeting-minutes-runner.exe" setup --assistant "%~dp0meeting-assistant.exe"'
         'pause'
         ''
     ) -join "`r`n"
