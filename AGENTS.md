@@ -4,6 +4,11 @@ Write all documentation, code comments, identifiers, log and error messages, use
 
 Read [README.md](README.md), [PRODUCT.md](PRODUCT.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [docs/development.md](docs/development.md) before changing behavior; the development guide maps each concern to the document or source that owns its contract. Confirm behavioral claims against the implementation and tests.
 
+## Programs in this repository
+
+- The recorder is this workspace (`crates/`, `extension/`, `packaging/`). It holds no transcription or minutes code.
+- Transcription, minutes, file operations and the runner that starts them are in `runner/`, a Cargo project of its own with its own dependency rules, documents and checks; [its AGENTS.md](runner/AGENTS.md) governs changes there. Recordings pass from the recorder to it only through the recordings folder.
+
 ## Where things belong
 
 - User pages (README, INSTALL, `docs/usage/`) say what someone can do and expect. Implementation detail belongs in ARCHITECTURE and `docs/technical/`.

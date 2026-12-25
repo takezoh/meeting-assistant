@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The report needs no script: tabs are CSS-only and images are data: URIs. The minutes
+     body is authored HTML that may quote meeting speech, so forbid script execution and
+     any external fetch outright. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+<title>{{TITLE}}</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --fg: #1a1a1a;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --accent: #0b5fff;
+    --card: #f7f8fa;
+    --code: #f0f1f3;
+    --tag: #e8f0ff;
+    --row-alt: #fafbfc;
+    --tab-active-border: #0b5fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141516;
+      --fg: #e8ebee;
+      --muted: #9aa3ad;
+      --border: #2a2d31;
+      --accent: #78a9ff;
+      --card: #1c1e21;
+      --code: #1f2226;
+      --tag: #1e2a44;
+      --row-alt: #1a1c1f;
+      --tab-active-border: #78a9ff;
+    }
+  }
+  html, body { background: var(--bg); color: var(--fg); margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Sans",
+                 "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    line-height: 1.7;
+    font-size: 15.5px;
+  }
+  main { max-width: 920px; margin: 0 auto; padding: 1.5rem 1.25rem 5rem; }
+  header.page { padding: 1.5rem 1.25rem .5rem; max-width: 920px; margin: 0 auto; }
+  header.page h1 { font-size: 1.6rem; margin: 0 0 .25rem; letter-spacing: .01em; }
+  header.page .meta { color: var(--muted); margin: 0 0 1rem; font-size: .92rem; }
+
+  .tabs {
+    position: sticky; top: 0; z-index: 10; background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    display: flex; gap: .25rem; padding: 0 1.25rem;
+    max-width: 920px; margin: 0 auto;
+  }
+  .tab-input { display: none; }
+  .tab-label {
+    cursor: pointer; padding: .7rem 1.1rem;
+    border-bottom: 2px solid transparent; font-weight: 600; color: var(--muted);
+    user-select: none;
+  }
+  .tab-label:hover { color: var(--fg); }
+  #tab-minutes:checked ~ .tabs label[for="tab-minutes"],
+  #tab-transcript:checked ~ .tabs label[for="tab-transcript"] {
+    color: var(--fg); border-bottom-color: var(--tab-active-border);
+  }
+  .panel { display: none; }
+  #tab-minutes:checked ~ main #panel-minutes { display: block; }
+  #tab-transcript:checked ~ main #panel-transcript { display: block; }
+
+  h2 { font-size: 1.25rem; margin: 2.2rem 0 .75rem; padding-bottom: .4rem;
+       border-bottom: 1px solid var(--border); }
+  h3 { font-size: 1.05rem; margin: 1.75rem 0 .5rem; }
+  h4 { font-size: .95rem; margin: 1rem 0 .4rem; color: var(--muted); font-weight: 600; }
+  .tag { display: inline-block; background: var(--tag); color: var(--accent);
+    padding: .1rem .55rem; border-radius: 999px; font-size: .8rem;
+    margin-left: .4rem; vertical-align: middle; }
+  table { width: 100%; border-collapse: collapse; margin: .75rem 0 1.25rem; font-size: .92rem; }
+  th, td { border: 1px solid var(--border); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+  th { background: var(--card); font-weight: 600; }
+  tbody tr:nth-child(even) { background: var(--row-alt); }
+  code { background: var(--code); padding: .08em .35em; border-radius: 4px;
+         font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .92em; }
+  figure { margin: 1.25rem 0 1.75rem; text-align: center; }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--border);
+    border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  figcaption { color: var(--muted); font-size: .85rem; margin-top: .5rem; }
+  .action-id { font-variant-numeric: tabular-nums; color: var(--muted);
+               font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .note-box {
+    color: var(--muted); font-size: .88rem; border-left: 3px solid var(--border);
+    padding: .4rem 0 .4rem .75rem; margin: 1.75rem 0;
+  }
+
+  .speaker-key { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; font-size: .85rem; }
+  .speaker-key span { padding: .15rem .55rem; border-radius: 999px; font-weight: 600; }
+
+  article.turn {
+    border-radius: 12px; padding: .55rem .85rem; margin: .4rem 0;
+    border: 1px solid var(--border);
+  }
+  article.turn header {
+    display: flex; align-items: baseline; gap: .55rem; margin-bottom: .2rem;
+    font-size: .8rem; color: var(--muted);
+  }
+  article.turn time {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  article.turn .role { font-weight: 600; }
+  article.turn .inferred { margin-left: .3rem; opacity: .7; cursor: help; }
+  article.turn p { margin: 0; }
+  article.turn .note {
+    margin-top: .4rem; padding: .3rem .55rem; border-radius: 6px;
+    background: var(--card); color: var(--muted); font-size: .8rem;
+  }
+
+  {{SPEAKER_CSS}}
+</style>
+</head>
+<body>
+
+<input type="radio" name="tab" id="tab-minutes" class="tab-input" checked>
+<input type="radio" name="tab" id="tab-transcript" class="tab-input">
+
+<header class="page">
+  <h1>{{TITLE}}</h1>
+  <p class="meta">{{SUBTITLE}}</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <label class="tab-label" for="tab-minutes" role="tab">議事録</label>
+  <label class="tab-label" for="tab-transcript" role="tab">文字起こし</label>
+</nav>
+
+<main>
+  <section class="panel" id="panel-minutes" role="tabpanel">
+    {{MINUTES_BODY}}
+  </section>
+
+  <section class="panel" id="panel-transcript" role="tabpanel">
+    <h2>文字起こし</h2>
+    {{SPEAKER_KEY}}
+    {{TRANSCRIPT_BODY}}
+  </section>
+</main>
+
+</body>
+</html>

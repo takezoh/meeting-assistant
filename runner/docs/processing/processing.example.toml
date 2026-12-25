@@ -1,0 +1,10 @@
+# Save as processing.toml next to the runner's JSON configuration.
+# A stage with no script uses the bundled implementation.
+[destination]
+script = "./archive.py"
+
+[destination.settings]
+subdirectory = "team"
+
+[destinations]
+archive = "/path/to/private/meeting-reports"

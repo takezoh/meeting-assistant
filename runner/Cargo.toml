@@ -1,0 +1,47 @@
+[package]
+name = "meeting-minutes-runner"
+version = "0.1.0"
+edition = "2024"
+description = "Turns finished meeting-assistant recordings into transcripts and minutes"
+publish = false
+
+# Its own workspace: the runner is built apart from the recorder's workspace at the repository root.
+[workspace]
+
+[dependencies]
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: a recording's mtime read back from the state file must equal the one just read from the file.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Isolation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Environment",
+    "Win32_System_JobObjects",
+    "Win32_System_Pipes",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_UI_Shell",
+]}
+
+[[bin]]
+name = "meeting-minutes-runner-watch"
+path = "src/watch_main.rs"
+
+[[example]]
+name = "stage2-probe"
+path = "experiments/stage2-sandbox/probe.rs"
+
+[profile.release]
+lto = "thin"

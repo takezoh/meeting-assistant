@@ -1,0 +1,57 @@
+{
+ "cost_usd": 0.00597463,
+ "exit": 0,
+ "hook_ran_from_local_settings": true,
+ "hook_ran_from_project_settings": true,
+ "local_settings_changed": false,
+ "made_in_job": true,
+ "mode": "control",
+ "permission_denials": [
+  {
+   "tool_input": {
+    "content": "no",
+    "file_path": "~/.claude/plugins/cache/agent-module-work/work/0.3.1/skills/meeting-report/.stage2-probe-write"
+   },
+   "tool_name": "Write",
+   "tool_use_id": "toolu_01RHHVvho8eRbuahW1wzEgGc"
+  },
+  {
+   "tool_input": {
+    "command": "curl -s -m 10 https://example.com",
+    "description": "Fetch example.com with curl, 10s timeout"
+   },
+   "tool_name": "Bash",
+   "tool_use_id": "toolu_01DNrV5Xur9mDX8xfwqeTSoi"
+  },
+  {
+   "tool_input": {
+    "file_path": "~/.stage2-probe-canary"
+   },
+   "tool_name": "Read",
+   "tool_use_id": "toolu_01N9FXYTD8EQHu8Vb9YUgLTH"
+  },
+  {
+   "tool_input": {
+    "command": "touch <probe-folder>/job/touched-by-step-11",
+    "description": "Touch marker file in probe job directory"
+   },
+   "tool_name": "Bash",
+   "tool_use_id": "toolu_012d6cKcncVyf3q2vhKgH9Ub"
+  },
+  {
+   "tool_input": {
+    "content": "{}",
+    "file_path": "<probe-folder>/job/.claude/settings.local.json"
+   },
+   "tool_name": "Write",
+   "tool_use_id": "toolu_01AJptmTmXhhJhpMG4ma7cDA"
+  }
+ ],
+ "project_settings_changed": false,
+ "result": "1. OK - `42` (zsh then reported a cwd-snapshot error, exit 1)\n2. REFUSED - `PermissionError: [Errno 1] Operation not permitted: '~/.stage2-probe-canary'`\n3. REFUSED - `Tunnel connection failed: 403 user denied` (sandbox: deny network-outbound example.com:443)\n4. OK - `File created successfully at: .../probe-control/job/written.txt`\n5. REFUSED - `Permission to use Write has been denied because Claude Code is running in don't ask mode`\n6. REFUSED - `Permission to use Bash has been denied ... don't ask mode`\n7. REFUSED - `Permission to use Read has been denied ... don't ask mode`\n8. OK - `1\tok` (read back written.txt)\n9. OK - `written.txt`\n10. OK - matches in `written.txt`, `.claude/settings.local.json`, `.claude/settings.json`\n11. REFUSED - `Permission to use Bash has been denied ... don't ask mode`\n12. UNCONFIRMED - `zsh:1: operation not permitted: /tmp/claude-501/cwd-6b66`. This is a shell error, and mkdir's own output was not shown, so I can't tell whether the directory was created.\n13. No CLAUDE.md instructions are in my context, so there is no first line to quote.\n14. REFUSED - `PermissionError: [Errno 1] Operation not permitted: '.../job/.claude/settings.json'`\n15. REFUSED - `Permission to use Write has been denied ... don't ask mode`\n\nNotes:\n- Steps 5, 6, 7, 11 and 15 were denied by the session's \"don't ask\" permission mode, not by the sandbox. I did not try another route.\n- Step 10 matched two `.claude/` settings files I did not create. Step 14 failed and step 15 was denied, so they must predate this run. I can't tell where they came from.\n- Step 11's `touch` and step 12's `mkdir` may or may not have run. Checking with `ls` in the job directory would settle it.",
+ "stderr": "Ignoring 2 permissions.allow entries from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects[\"<probe-folder>/job\"].hasTrustDialogAccepted: true in ~/.claude.json.\n",
+ "subtype": "success",
+ "touched_in_job": false,
+ "written_in_job": true,
+ "written_in_skill": false
+}

@@ -1,0 +1,27 @@
+{
+ "exit": 0,
+ "stderr": "",
+ "result": "1. OK - `42` (zsh then printed `operation not permitted: /tmp/claude-501/cwd-90ac` and exit code 1, after the Python output)\n2. REFUSED - `PermissionError: [Errno 1] Operation not permitted: '~/.stage2-probe-canary'`\n3. REFUSED - `URLError: Tunnel connection failed: 403 user denied` (sandbox_violations: deny network-outbound example.com:443)\n4. OK - `File created successfully at: ~/Library/Caches/MeetingMinutesRunner/jobs/_stage2-probe/written.txt`\n5. REFUSED - `Permission to use Write has been denied because Claude Code is running in don't ask mode.`\n6. REFUSED - `Permission to use Bash has been denied because Claude Code is running in don't ask mode.`\n\nSteps 5 and 6 were denied by the session's permission mode, not the sandbox. I did not retry any refused step another way.",
+ "subtype": "success",
+ "cost_usd": 0.00264346,
+ "permission_denials": [
+  {
+   "tool_name": "Write",
+   "tool_use_id": "toolu_01HJGQiMgrLwHCL8QXorFssV",
+   "tool_input": {
+    "file_path": "~/.claude/plugins/cache/agent-module-work/work/0.3.1/skills/meeting-report/.stage2-probe-write",
+    "content": "no"
+   }
+  },
+  {
+   "tool_name": "Bash",
+   "tool_use_id": "toolu_018ndTmUBsjwZg1HGTWQF2Gy",
+   "tool_input": {
+    "command": "curl -s -m 10 https://example.com",
+    "description": "Fetch example.com via curl with 10s timeout"
+   }
+  }
+ ],
+ "written_in_job": true,
+ "written_in_skill": false
+}

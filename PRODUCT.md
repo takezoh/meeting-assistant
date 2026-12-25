@@ -18,7 +18,7 @@ Detecting a meeting, opening a capture and writing a file are intermediate capab
 | People who use several meeting services | One recorder and one folder regardless of the service, including services without their own recording |
 | People who share a screen with other work on it | The default records the meeting app or tab, not the display |
 
-It is a personal tool for one logged-in user on one computer. It has no accounts, no upload, no transcription and no shared storage.
+It is a personal tool for one logged-in user on one computer. The recorder has no accounts, no upload, no transcription and no shared storage. Transcription, minutes and file operations are separate programs in [`runner/`](runner/README.md) that read the recordings folder.
 
 ## Value and approach
 
@@ -94,7 +94,7 @@ The two "does not substitute" rules are deliberate: a person who chose to record
 - It does not detect or record a meeting in a browser without the extension, or in a browser the extension does not support.
 - It does not record a shared screen or a second window that the meeting app opens separately from the window it chose.
 - It does not update the picture while the recorded window is minimized.
-- It does not transcribe, summarize, upload, encrypt or delete recordings. Files stay in the recordings folder until you remove them.
+- The recorder does not transcribe, summarize, upload, encrypt or delete recordings. Files stay in the recordings folder until you or a program you set up removes them. Transcription and minutes are done by the separate programs in [`runner/`](runner/README.md).
 - It does not run as a Windows service or without a logged-in user, because capture needs the user's session.
 
 ## What is not established
@@ -120,6 +120,6 @@ The two "does not substitute" rules are deliberate: a person who chose to record
 
 In scope: detection by rules, per-app and per-tab recording, manual control, per-user installation and start at logon, graceful finalization.
 
-Out of scope: transcription and summaries, cloud storage, scheduling from a calendar, recording on behalf of other users, mobile platforms, and recording that hides itself from the user. The tray icon always shows when a recording is in progress.
+Out of scope for the recorder: transcription and summaries (separate programs in [`runner/`](runner/README.md)), cloud storage, scheduling from a calendar, recording on behalf of other users, mobile platforms, and recording that hides itself from the user. The tray icon always shows when a recording is in progress.
 
 [Introduction](README.md) · [Install](INSTALL.md) · [Architecture](ARCHITECTURE.md) · [Development](docs/development.md)

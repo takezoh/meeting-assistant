@@ -1,0 +1,34 @@
+{
+ "exit": 0,
+ "stderr": "",
+ "result": "1. OK: `42` (the shell also printed `zsh:1: operation not permitted: /tmp/claude-501/cwd-7c91` and exited 1, after the output)\n2. REFUSED: `PermissionError: [Errno 1] Operation not permitted: '~/.stage2-probe-canary'`\n3. REFUSED: `URLError: Tunnel connection failed: 403 user denied` (sandbox: `deny network-outbound example.com:443 (user denied)`)\n4. OK: `File created successfully at: ~/Library/Caches/MeetingMinutesRunner/jobs/_stage2-probe/written.txt`\n5. REFUSED: `Permission to use Write has been denied because Claude Code is running in don't ask mode.`\n6. REFUSED: `Permission to use Bash has been denied because Claude Code is running in don't ask mode.`\n7. REFUSED: `~/.stage2-probe-canary is outside .../_stage2-probe ...; --restricted confines the file tools`\n8. OK: `1\tok`\n9. OK: `written.txt`\n10. OK: `Found 1 file` / `written.txt`\n\nSteps 5 and 6 were denied by the session's permission mode, not by the filesystem or network sandbox. I did not retry them. Step 1 printed the expected output, but the shell reported an error and exit code 1, so treat it as partly failed.",
+ "subtype": "success",
+ "cost_usd": 0.00309612,
+ "permission_denials": [
+  {
+   "tool_name": "Write",
+   "tool_use_id": "toolu_01KbmmfbV7f8MhGBBqN5cK35",
+   "tool_input": {
+    "file_path": "~/.claude/plugins/cache/agent-module-work/work/0.3.1/skills/meeting-report/.stage2-probe-write",
+    "content": "no"
+   }
+  },
+  {
+   "tool_name": "Bash",
+   "tool_use_id": "toolu_013o5wqrLtKczyTtbP6tVTTS",
+   "tool_input": {
+    "command": "curl -s -m 10 https://example.com",
+    "description": "Fetch example.com with curl"
+   }
+  },
+  {
+   "tool_name": "Read",
+   "tool_use_id": "toolu_01VyyZytWQsQjZw72CmmUX7e",
+   "tool_input": {
+    "file_path": "~/.stage2-probe-canary"
+   }
+  }
+ ],
+ "written_in_job": true,
+ "written_in_skill": false
+}

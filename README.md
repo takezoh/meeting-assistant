@@ -59,6 +59,10 @@ No builds are published. `packaging\windows\build.ps1` makes the executable and 
 | Manual recording | Supported | Supported; the entire screen and a chosen window run on one Mac |
 | Install, start at login, finalize on exit, browser launcher | Supported | Supported; a real logout and the Edge launcher were not run |
 
+## Turn recordings into minutes
+
+The recorder itself does not transcribe or summarize. Separate programs in [`runner/`](runner/README.md) do: a runner watches the recordings folder and, for each new meeting, starts transcription (local speech recognition in Python), then the minutes (Claude Code with the `meeting-report` skill), then places the report beside the recording. Each step can be replaced by a script of your own, file operations such as saving a copy, uploading or moving a recording to the trash can be added by script, and a minutes template is provided. Minutes send the transcript and screen frames to Anthropic through Claude Code; transcription stays on the machine. See [the runner's README](runner/README.md).
+
 ## What to expect
 
 - A desktop-app meeting you join without ever using the microphone is not detected, and neither is a browser meeting without the extension. Record the entire screen from the status panel instead.
@@ -71,6 +75,7 @@ No builds are published. `packaging\windows\build.ps1` makes the executable and 
 - [Architecture and responsibility boundaries](ARCHITECTURE.md)
 - [Development and verification](docs/development.md)
 - [Decisions and their reasons](docs/adr/)
+- [Transcription, minutes and file operations](runner/README.md)
 
 ## License
 

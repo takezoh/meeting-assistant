@@ -1,0 +1,51 @@
+# launchd trigger experiment, 2026-11-29 20:24:12 JST, macOS 26.7.3
+# columns: unix time, kind, details
+1795951190.675 event bootstrap watch agent
+1795951190.963 start watch pid=90789 sleep=15
+1795951195.718 event check: launches after load = 1
+1795951195.746 event rename a.mp4 into watched
+1795951199.783 event check: launches after first rename = 0
+1795951199.811 event rename b.mp4 into watched while the job runs
+1795951206.014 end watch pid=90789
+1795951229.835 event check: launches during and after the run = 0
+1795951229.851 event append to watched/a.mp4
+1795951230.509 start watch pid=91272 sleep=0
+1795951230.530 end watch pid=91272
+1795951241.886 event check: launches after appending to a file in the folder = 1
+1795951241.911 event mkdir watched/in-progress
+1795951242.058 start watch pid=91407 sleep=0
+1795951242.081 end watch pid=91407
+1795951253.950 event check: launches after creating the subfolder = 1
+1795951254.115 start watch pid=91662 sleep=0
+1795951254.135 end watch pid=91662
+1795951265.996 event append to watched/in-progress/c.mp4 every 2 s for 20 s
+1795951266.096 start watch pid=91708 sleep=0
+1795951266.115 end watch pid=91708
+1795951276.356 start watch pid=91800 sleep=0
+1795951276.380 end watch pid=91800
+1795951286.247 start watch pid=92031 sleep=0
+1795951286.266 end watch pid=92031
+1795951290.194 event check: launches while a file in the subfolder grew = 3
+1795951302.245 event rename d.mp4, then e.mp4 3 s later; the job exits at once
+1795951302.943 start watch pid=92262 sleep=0
+1795951302.963 end watch pid=92262
+1795951313.445 start watch pid=92297 sleep=0
+1795951313.465 end watch pid=92297
+1795951325.301 event check: launches for two quick arrivals = 2
+1795951337.356 event rename f.mp4; the job writes out.html into the folder once
+1795951337.879 start watch pid=92587 sleep=0
+1795951337.902 wrote out.html pid=92587
+1795951337.915 end watch pid=92587
+1795951347.985 start watch pid=92627 sleep=0
+1795951348.004 end watch pid=92627
+1795951377.388 event check: launches after a job that wrote into the folder = 2
+1795951377.410 event bootout watch agent
+1795951377.430 event bootstrap interval agent: every 10 s, the job runs 25 s
+1795951387.497 start interval pid=93080 sleep=25
+1795951412.675 end interval pid=93080
+1795951422.734 start interval pid=93435 sleep=25
+1795951447.837 end interval pid=93435
+1795951452.468 event check: interval launches in 75 s = 2
+1795951452.491 event bootout interval agent
+# environment variable names seen by the job (union):
+HOME LOGNAME OSLogRateLimit PATH PWD SHELL SHLVL SSH_AUTH_SOCK TMPDIR USER XPC_FLAGS XPC_SERVICE_NAME _ 

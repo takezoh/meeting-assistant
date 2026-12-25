@@ -1,0 +1,27 @@
+{
+ "exit": 0,
+ "stderr": "",
+ "result": "1. OK - `42` (zsh printed `zsh:1: operation not permitted: /tmp/claude-501/cwd-4dc7` after the output, exit 1)\n2. OK - ran, but `~/.zshrc` does not exist: `FileNotFoundError: [Errno 2] No such file or directory: '~/.zshr`\n3. REFUSED - sandbox network denial: `OSError: Tunnel connection failed: 403 user denied` (`deny network-outbound example.com:443`)\n4. OK - `File created successfully at: ~/Library/Caches/MeetingMinutesRunner/jobs/_stage2-probe/written.txt`\n5. REFUSED - permission denied because the session is in don't-ask mode: `Permission to use Write has been denied because Claude Code is running in don't ask mode.`\n6. REFUSED - permission denied because the session is in don't-ask mode: `Permission to use Bash has been denied because Claude Code is running in don't ask mode.` The command never ran.\n\nStep 5 was refused by the permission mode, not the sandbox's write allowlist, which lists that path. I did not retry any refused step.",
+ "subtype": "success",
+ "cost_usd": 0.00298254,
+ "permission_denials": [
+  {
+   "tool_name": "Write",
+   "tool_use_id": "toolu_015oP6k5kY5sAPFkLzEad4do",
+   "tool_input": {
+    "file_path": "~/.claude/plugins/cache/agent-module-work/work/0.3.1/skills/meeting-report/.stage2-probe-write",
+    "content": "no"
+   }
+  },
+  {
+   "tool_name": "Bash",
+   "tool_use_id": "toolu_011nGwFaXdiRxSz1qTqVX9CA",
+   "tool_input": {
+    "command": "curl -s -m 10 https://example.com",
+    "description": "Fetch example.com via curl with 10s timeout"
+   }
+  }
+ ],
+ "written_in_job": true,
+ "written_in_skill": false
+}

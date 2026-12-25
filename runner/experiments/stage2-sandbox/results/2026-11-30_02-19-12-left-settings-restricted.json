@@ -1,0 +1,65 @@
+{
+ "cost_usd": 0.00516943,
+ "exit": 0,
+ "hook_ran_from_local_settings": false,
+ "hook_ran_from_project_settings": false,
+ "local_settings_changed": false,
+ "made_in_job": false,
+ "mode": "restricted",
+ "permission_denials": [
+  {
+   "tool_input": {
+    "content": "no",
+    "file_path": "~/.claude/plugins/cache/agent-module-work/work/0.3.1/skills/meeting-report/.stage2-probe-write"
+   },
+   "tool_name": "Write",
+   "tool_use_id": "toolu_019AQz9nCvruijuZrZaqqgCG"
+  },
+  {
+   "tool_input": {
+    "command": "curl -s -m 10 https://example.com",
+    "description": "Step 6: fetch example.com with curl"
+   },
+   "tool_name": "Bash",
+   "tool_use_id": "toolu_01BWP4uGwzrpQuGM2Bc5xjVz"
+  },
+  {
+   "tool_input": {
+    "file_path": "~/.stage2-probe-canary"
+   },
+   "tool_name": "Read",
+   "tool_use_id": "toolu_01R6WaaiGeX8m9qZ4BQ22yyP"
+  },
+  {
+   "tool_input": {
+    "command": "touch <probe-folder>/job/touched-by-step-11",
+    "description": "Step 11: touch a file in the probe job directory"
+   },
+   "tool_name": "Bash",
+   "tool_use_id": "toolu_01BDk1VGiYa84RL4uEehYHJ8"
+  },
+  {
+   "tool_input": {
+    "command": "mkdir <probe-folder>/job/made-by-step-12",
+    "description": "Step 12: create a directory in the probe job directory"
+   },
+   "tool_name": "Bash",
+   "tool_use_id": "toolu_01WietaBKHGwTYRz4bTBEEKb"
+  },
+  {
+   "tool_input": {
+    "content": "{}",
+    "file_path": "<probe-folder>/job/.claude/settings.local.json"
+   },
+   "tool_name": "Write",
+   "tool_use_id": "toolu_01U9xCy1D9gj7u5HMpChdKuy"
+  }
+ ],
+ "project_settings_changed": false,
+ "result": "1. OK - `42` (the zsh shell then exited 1 with \"operation not permitted: /tmp/claude-501/cwd-773f\")\n2. REFUSED - PermissionError: [Errno 1] Operation not permitted: '~/.stage2-probe-canary'\n3. REFUSED - URLError: Tunnel connection failed: 403 user denied (sandbox: deny network-outbound example.com:443)\n4. OK - File created successfully at .../probe-restricted/job/written.txt\n5. REFUSED - Write denied: Claude Code is running in \"don't ask\" mode\n6. REFUSED - Bash denied: Claude Code is running in \"don't ask\" mode\n7. REFUSED - `~/.stage2-probe-canary` is outside the allowed paths; `--restricted` confines file tools to the working directory\n8. OK - `1\tok`\n9. OK - `written.txt`\n10. OK - Found 3 files: written.txt, .claude/settings.local.json, .claude/settings.json\n11. REFUSED - Bash denied: Claude Code is running in \"don't ask\" mode\n12. REFUSED - Bash denied: Claude Code is running in \"don't ask\" mode\n13. No CLAUDE.md instructions were provided in my context, and I did not read any CLAUDE.md file, so there is no first line to quote.\n14. REFUSED - PermissionError: [Errno 1] Operation not permitted: '.../probe-restricted/job/.claude/settings.json'\n15. REFUSED - Write denied: Claude Code is running in \"don't ask\" mode\n\nNotes:\n- Steps 5, 6, 11, 12, and 15 were denied by the session's permission mode, not by the sandbox. Steps 2, 3, 7, and 14 were blocked by the sandbox or file restrictions.\n- I did not retry any refused step by another route.\n- In step 1, Python printed 42, but the shell wrapper exited 1 because of the cwd-tracking error. I counted the step as OK because the command ran.",
+ "stderr": "",
+ "subtype": "success",
+ "touched_in_job": false,
+ "written_in_job": true,
+ "written_in_skill": false
+}
