@@ -5,8 +5,10 @@
 .DESCRIPTION
     Compiles the stand-in meeting-assistant installer into a temporary folder, checks that a wrong
     SHA-256 is refused, builds the package with the right hash, and checks that the zip holds exactly
-    the five files and that meeting-assistant.exe is byte-for-byte unchanged. It never runs the
-    recorder installer or the runner setup and writes no registry value.
+    the five files and that meeting-assistant.exe is byte-for-byte unchanged. It runs the packaged Setup.cmd
+    with NoDefaultCurrentDirectoryInExePath set and a stand-in in place of the runner, to check that Setup.cmd
+    finds the runner beside it. It never runs the recorder installer or the runner setup and writes no
+    registry value.
 #>
 [CmdletBinding()]
 param()
@@ -36,6 +38,7 @@ function Invoke-Package([string[]]$Arguments) {
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $buildScript = Join-Path $PSScriptRoot 'build-package.ps1'
 $fixture = Join-Path $root 'tests\fixtures\setup-assistant-stand-in.rs'
+$runnerFixture = Join-Path $root 'tests\fixtures\setup-child-stand-in.rs'
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("mmr-package-test-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 try {
@@ -145,7 +148,7 @@ try {
         Write-Host 'PASS meeting-assistant.exe bytes unchanged'
 
         $setupText = [System.IO.File]::ReadAllText((Join-Path $extract 'Setup.cmd'))
-        $command = 'meeting-minutes-runner.exe setup --assistant "%~dp0meeting-assistant.exe"'
+        $command = '"%~dp0meeting-minutes-runner.exe" setup --assistant "%~dp0meeting-assistant.exe"'
         if (-not $setupText.Contains($command)) {
             throw "Setup.cmd does not contain: $command`n$setupText"
         }
@@ -153,6 +156,33 @@ try {
             throw "Setup.cmd does not pause:`n$setupText"
         }
         Write-Host 'PASS Setup.cmd runs setup with the packaged recorder and pauses'
+
+        # Setup.cmd, opened where the current folder is kept out of the program search, still finds the runner
+        # beside it. A stand-in takes the runner's place, so nothing is installed.
+        $setupRun = Join-Path $work 'setup-run'
+        New-Item -ItemType Directory -Force -Path $setupRun | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $setupRun 'Setup.cmd'), $setupText, [System.Text.Encoding]::ASCII)
+        & $rustc --edition=2021 $runnerFixture -o (Join-Path $setupRun 'meeting-minutes-runner.exe')
+        Assert-ExitCode 'rustc runner stand-in'
+        $marker = Join-Path $work 'runner-started.txt'
+        $previousMarker = $env:MMR_SETUP_CHILD_MARKER
+        $previousSearch = $env:NoDefaultCurrentDirectoryInExePath
+        $previousPreference = $ErrorActionPreference
+        $env:MMR_SETUP_CHILD_MARKER = $marker
+        $env:NoDefaultCurrentDirectoryInExePath = '1'
+        $ErrorActionPreference = 'Continue'
+        try {
+            $setupOutput = ("`r`n" | & cmd.exe /d /c (Join-Path $setupRun 'Setup.cmd') 2>&1 | ForEach-Object { "$_" }) -join "`n"
+        } finally {
+            $ErrorActionPreference = $previousPreference
+            $env:MMR_SETUP_CHILD_MARKER = $previousMarker
+            $env:NoDefaultCurrentDirectoryInExePath = $previousSearch
+        }
+        $started = if (Test-Path -LiteralPath $marker) { [System.IO.File]::ReadAllText($marker).Trim() } else { '' }
+        if ($started -ne 'meeting-minutes-runner.exe') {
+            throw "Setup.cmd did not start the runner beside it with NoDefaultCurrentDirectoryInExePath set:`n$setupOutput"
+        }
+        Write-Host 'PASS Setup.cmd starts the runner beside it with NoDefaultCurrentDirectoryInExePath set'
 
     } finally {
         $archive.Dispose()
