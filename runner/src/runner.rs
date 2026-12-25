@@ -18,7 +18,7 @@ use crate::state::{
 };
 use crate::time::LocalTime;
 
-/// What the files script accepted: the validated action plan and upload records.
+/// What the files stage accepted: the validated action plan and upload records.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AcceptedFiles {
     pub plan: FilesPlan,
@@ -167,7 +167,7 @@ pub trait System {
         sealed: bool,
     ) -> Result<()>;
     fn clean_job_residue(&self, recording: &str, keep: Option<&VerifiedArtifact>) -> Result<()>;
-    /// Whether a files script is configured now.
+    /// Whether the files stage is configured now: a replacement script or bundled settings.
     fn files_configured(&self) -> bool;
     /// Stages the files inputs, runs the script and returns its validated plan and upload URLs. It stops, with
     /// `Outcome::Stopped`, when `should_stop` says a recording has started.
@@ -1335,7 +1335,7 @@ impl<'a, S: System> Runner<'a, S> {
             return Ok(());
         }
         if matches!(work.phase, FilesPhase::Script) && !system.files_configured() {
-            return self.finish_files_gave_up(name, "files script is no longer configured".into());
+            return self.finish_files_gave_up(name, "the files stage is no longer configured".into());
         }
         if work.attempts >= self.rules.max_attempts {
             return self.finish_files_gave_up(

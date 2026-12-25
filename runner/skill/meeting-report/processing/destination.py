@@ -105,6 +105,28 @@ def recording_date(recording):
     return numbers
 
 
+def expand_path(pattern, meeting, recording, suffix):
+    """Expand a path pattern for one recording; the files program uses it too."""
+    parsed = parse_pattern(pattern)
+    year, month, day, _, _, _ = recording_date(recording)
+    app = meeting.get("application")
+    if not isinstance(app, str) or not app.strip():
+        app = "unknown"
+    values = {
+        "year": f"{year:04d}",
+        "month": f"{month:02d}",
+        "day": f"{day:02d}",
+        "app": sanitize_component(app),
+        "stem": recording.stem,
+        "suffix": suffix,
+    }
+    path = "/".join(
+        "".join(values[value] if kind == "token" else value for kind, value in parts)
+        for parts in parsed
+    )
+    return validate_path(path)
+
+
 def route(request):
     meeting = request["meeting"]
     recording = filename(meeting["recording_filename"])
@@ -125,24 +147,7 @@ def route(request):
     suffix = name.suffix or SUFFIX_BY_TYPE.get(artifact["media_type"]) or ""
     pattern = settings.get("path")
     if pattern is not None:
-        parsed = parse_pattern(pattern)
-        year, month, day, _, _, _ = recording_date(recording)
-        app = meeting.get("application")
-        if not isinstance(app, str) or not app.strip():
-            app = "unknown"
-        values = {
-            "year": f"{year:04d}",
-            "month": f"{month:02d}",
-            "day": f"{day:02d}",
-            "app": sanitize_component(app),
-            "stem": recording.stem,
-            "suffix": suffix,
-        }
-        path = "/".join(
-            "".join(values[value] if kind == "token" else value for kind, value in parts)
-            for parts in parsed
-        )
-        return {"destination": destination, "path": validate_path(path)}
+        return {"destination": destination, "path": expand_path(pattern, meeting, recording, suffix)}
     path = recording.stem + suffix if suffix else name.name
     if path == recording.name:
         # Use a report marker even if a custom generator returns a .mp4 artifact.

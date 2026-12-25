@@ -40,8 +40,6 @@ const FILES_TIMEOUT: Duration = Duration::from_secs(90 * 60);
 const MAX_UPLOADED_URL: usize = 2048;
 const MAX_FRAME: u64 = 32 * 1024 * 1024;
 const MAX_FRAMES: usize = 24 * 60;
-#[cfg(windows)]
-const MAX_CLAUDE_RESULT: usize = 1024 * 1024;
 
 struct Attempt(String);
 
@@ -84,6 +82,9 @@ struct Execution<'a> {
     generator: Option<&'a str>,
     output: Option<&'a str>,
     claude_plan: Option<Value>,
+    /// On Windows, the plan file of the bundled minutes program for a standard generate call.
+    #[cfg(windows)]
+    minutes_plan: Option<String>,
     #[cfg_attr(windows, allow(dead_code))]
     extra_read: &'a [ReadGrant],
     network: bool,
@@ -186,6 +187,19 @@ impl HostSystem {
     }
 
     fn standard_command(&self, execution: &Execution<'_>, name: &str) -> Result<std::process::Command> {
+        #[cfg(windows)]
+        if let Some(plan) = &execution.minutes_plan {
+            // The bundled minutes program on Windows: a program of its own, given the plan the runner wrote.
+            let program = platform::windows::minutes_program()?;
+            let mut command = self.command(&program.to_string_lossy());
+            command
+                .env(crate::minutes::PLAN_ENV, plan)
+                .env_remove("MMR_STANDARD_GENERATE");
+            if let Some(directory) = execution.generator {
+                command.current_dir(directory);
+            }
+            return Ok(command);
+        }
         let python = &self.config.venv_python;
         if !Path::new(python).is_absolute() {
             return Err(Error::new("venv_python must be absolute"));
@@ -345,6 +359,8 @@ impl HostSystem {
                     generator: None,
                     output: Some(&output),
                     claude_plan: None,
+                    #[cfg(windows)]
+                    minutes_plan: None,
                     extra_read: &extra_read,
                     network: false,
                     should_stop,
@@ -432,7 +448,7 @@ impl HostSystem {
         let mut read_only: Vec<_> = frames.iter().map(|frame| frame.path.as_str()).collect();
         read_only.push(&transcript_path);
         #[cfg(windows)]
-        let mut windows_plan: Option<platform::windows::stage2::WindowsClaudePlan> = None;
+        let mut minutes_plan: Option<String> = None;
         let claude_plan = if standard {
             let raw = raw_asr.unwrap_or_else(|| SIDECARS.map(|(_, source)| transcript.legacy_asr(source)));
             for ((name, _), asr) in SIDECARS.into_iter().zip(raw) {
@@ -475,7 +491,9 @@ impl HostSystem {
                     &settings_file,
                     options,
                 )?;
-                windows_plan = Some(serde_json::from_value(value)?);
+                let plan_file = attempt.file("minutes-plan.json");
+                write_json(&plan_file, &value)?;
+                minutes_plan = Some(plan_file);
                 None
             }
             #[cfg(not(windows))]
@@ -496,10 +514,6 @@ impl HostSystem {
         };
         let timeout =
             Duration::try_from_secs_f64(self.config.stage2_timeout_min * 60.0).unwrap_or(Duration::from_secs(90 * 60));
-        #[cfg(windows)]
-        if let Some(plan) = windows_plan {
-            return self.finish_windows_generation(recording, &job, &plan, timeout);
-        }
         #[cfg(windows)]
         let windows_stage = if self.processing.generate.script.is_some() {
             let scratch = attempt.directory("scratch")?;
@@ -531,6 +545,8 @@ impl HostSystem {
                 generator: Some(&generator),
                 output: Some(&output),
                 claude_plan,
+                #[cfg(windows)]
+                minutes_plan,
                 extra_read: &[],
                 network: false,
                 should_stop: &|| false,
@@ -570,100 +586,6 @@ impl HostSystem {
                 size_bytes: size,
             },
             metadata: generated.metadata,
-        }))
-    }
-
-    #[cfg(windows)]
-    fn finish_windows_generation(
-        &self,
-        recording: &str,
-        job: &str,
-        plan: &platform::windows::stage2::WindowsClaudePlan,
-        timeout: Duration,
-    ) -> Result<Outcome<VerifiedArtifact>> {
-        let logs = self.logs(recording)?;
-        Directory::ensure(Path::new(&plan.working_dir))?;
-        Directory::ensure(Path::new(&plan.temp_dir))?;
-        let mut command = self.command(&self.config.claude);
-        command
-            .args(plan.argv.iter().skip(1))
-            .current_dir(&plan.working_dir)
-            .env("TEMP", &plan.temp_dir)
-            .env("TMP", &plan.temp_dir)
-            .env("TMPDIR", &plan.temp_dir);
-        let timer = Instant::now();
-        let finished = platform::run(command, b"", timeout, &|| false, false)?;
-        let Some(done) = finished else {
-            return Ok(Outcome::Stopped);
-        };
-        fs::write(join(&logs, "generate.log"), &done.stderr)?;
-        if done.stdout.len() > MAX_CLAUDE_RESULT {
-            return Ok(Outcome::Failed {
-                reason: "generation_failed: Claude result exceeds the size limit".into(),
-                will_repeat: false,
-            });
-        }
-        let result: Value = match serde_json::from_slice(&done.stdout) {
-            Ok(result) => result,
-            Err(_) => {
-                return Ok(Outcome::Failed {
-                    reason: format!(
-                        "generation_failed: Claude printed no valid JSON result (exit {})",
-                        done.code
-                    ),
-                    will_repeat: false,
-                });
-            }
-        };
-        if !result.is_object() {
-            return Ok(Outcome::Failed {
-                reason: "generation_failed: Claude result must be a JSON object".into(),
-                will_repeat: false,
-            });
-        }
-        log_windows_claude_result(&logs, &result, done.code, timer.elapsed())?;
-        let subtype = result.get("subtype").and_then(Value::as_str);
-        if subtype == Some("error_max_budget_usd") {
-            return Ok(Outcome::Failed {
-                reason: "budget_exceeded: Claude reached the configured spending limit".into(),
-                will_repeat: true,
-            });
-        }
-        if done.code != 0 || subtype != Some("success") || result.get("is_error") == Some(&Value::Bool(true)) {
-            return Ok(Outcome::Failed {
-                reason: format!(
-                    "generation_failed: Claude ended with {} (exit {})",
-                    subtype.unwrap_or("no subtype"),
-                    done.code
-                ),
-                will_repeat: false,
-            });
-        }
-        if !protocol::valid_media_type(&plan.media_type) {
-            return Err(Error::new("artifact media_type must be a MIME type"));
-        }
-        let report_name = basename(&plan.expected_report);
-        let relative = RelativePath::new(report_name)?;
-        let generator_directory = Directory::open(Path::new(&plan.generator_dir))?;
-        let artifact_file = generator_directory.trusted_input(&relative, MAX_ARTIFACT)?;
-        let verified_root = join(job, "verified");
-        Directory::ensure(Path::new(&verified_root))?;
-        let storage = files::make_temp_dir(&verified_root, "artifact-")?;
-        let size = match copy_new(artifact_file, &join(&storage, "content"), MAX_ARTIFACT) {
-            Ok(size) => size,
-            Err(error) => {
-                let _ = fs::remove_dir_all(&storage);
-                return Err(error);
-            }
-        };
-        Ok(Outcome::Done(VerifiedArtifact {
-            storage: RelativePath::new(Path::new(&storage).file_name().unwrap().to_string_lossy().into_owned())?,
-            artifact: Artifact {
-                filename: relative,
-                media_type: plan.media_type.clone(),
-                size_bytes: size,
-            },
-            metadata: Default::default(),
         }))
     }
 
@@ -740,6 +662,8 @@ impl HostSystem {
                 generator: None,
                 output: None,
                 claude_plan: None,
+                #[cfg(windows)]
+                minutes_plan: None,
                 extra_read: &[],
                 network: false,
                 should_stop: &|| false,
@@ -841,7 +765,7 @@ impl HostSystem {
     }
 
     pub(super) fn files_configured(&self) -> bool {
-        self.processing.files.stage.script.is_some()
+        self.processing.files.enabled()
     }
 
     pub(super) fn run_files(
@@ -863,9 +787,9 @@ impl HostSystem {
                 will_repeat: true,
             });
         };
-        if self.processing.files.stage.script.is_none() {
+        if !self.processing.files.enabled() {
             return Ok(Outcome::Failed {
-                reason: "files script is not configured".into(),
+                reason: "the files stage is not configured".into(),
                 will_repeat: true,
             });
         }
@@ -1037,6 +961,8 @@ impl HostSystem {
                 generator: None,
                 output: Some(&scratch),
                 claude_plan: None,
+                #[cfg(windows)]
+                minutes_plan: None,
                 extra_read: &[],
                 network: self.processing.files.network,
                 should_stop,
@@ -1230,7 +1156,7 @@ impl HostSystem {
         requested_sha256: &str,
     ) -> TrashResult {
         let refuse = |message: &str| TrashResult::Refused(message.to_string());
-        if self.processing.files.stage.script.is_none() {
+        if !self.processing.files.enabled() {
             return refuse("the files stage is not configured");
         }
         if !self.processing.files.allow_delete_recording {
@@ -1509,27 +1435,6 @@ fn log_claude_result(logs: &str, completed: &platform::Completed, elapsed: Durat
     let summary = json!({
         "wall_sec": elapsed.as_secs(),
         "exit": completed.code,
-        "cost_usd": result["total_cost_usd"],
-        "turns": result["num_turns"],
-        "denials": result["permission_denials"],
-        "usage": result["usage"]
-    });
-    fs::write(join(logs, "stage2-summary.json"), files::to_json(&summary, 1))?;
-    log::info(format!(
-        "Claude: {} USD, {} turns in {} s",
-        summary["cost_usd"],
-        summary["turns"],
-        elapsed.as_secs()
-    ));
-    Ok(())
-}
-
-#[cfg(windows)]
-fn log_windows_claude_result(logs: &str, result: &Value, exit: i32, elapsed: Duration) -> Result<()> {
-    fs::write(join(logs, "stage2-result.json"), files::to_json(result, 1))?;
-    let summary = json!({
-        "wall_sec": elapsed.as_secs(),
-        "exit": exit,
         "cost_usd": result["total_cost_usd"],
         "turns": result["num_turns"],
         "denials": result["permission_denials"],

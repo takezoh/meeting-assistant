@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-    Builds the Windows package that installs meeting-assistant and meeting-minutes-runner together.
+    Builds the Windows package of Meeting Assistant that installs the recorder and its minutes programs together.
 
 .DESCRIPTION
     Verifies the meeting-assistant executable with SHA-256 before building anything, builds the release
-    meeting-minutes-runner and meeting-minutes-runner-watch programs, and writes one zip holding:
-    meeting-minutes-runner.exe, meeting-minutes-runner-watch.exe, meeting-assistant.exe unchanged, and
-    Setup.cmd. Setup.cmd runs `meeting-minutes-runner.exe setup --assistant "%~dp0meeting-assistant.exe"` and
-    waits for a key. The zip is written to <target>\windows\Meeting-Minutes-Runner-<version>.zip and its path
+    meeting-minutes-runner, meeting-minutes-runner-watch and meeting-minutes programs, and writes one zip
+    holding: meeting-minutes-runner.exe, meeting-minutes-runner-watch.exe, meeting-minutes.exe,
+    meeting-assistant.exe unchanged, and Setup.cmd. Setup.cmd runs `meeting-minutes-runner.exe setup --assistant "%~dp0meeting-assistant.exe"` and
+    waits for a key. The zip is written to <target>\windows\Meeting-Assistant-Minutes-<version>.zip and its path
     is the last line of stdout. No installer runs and no registry value is written by this script.
 
 .PARAMETER AssistantExe
@@ -60,13 +60,14 @@ $version = $package.version
 $target = $metadata.target_directory
 
 Write-Host "Building meeting-minutes-runner $version"
-cargo build --release --locked --manifest-path $manifest --bin meeting-minutes-runner --bin meeting-minutes-runner-watch
+cargo build --release --locked --manifest-path $manifest --bin meeting-minutes-runner --bin meeting-minutes-runner-watch --bin meeting-minutes
 Assert-ExitCode 'cargo build'
 
 $release = Join-Path $target 'release'
 $runner = Join-Path $release 'meeting-minutes-runner.exe'
 $watch = Join-Path $release 'meeting-minutes-runner-watch.exe'
-foreach ($file in @($runner, $watch)) {
+$minutes = Join-Path $release 'meeting-minutes.exe'
+foreach ($file in @($runner, $watch, $minutes)) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
         throw "The release build did not produce $file."
     }
@@ -74,13 +75,14 @@ foreach ($file in @($runner, $watch)) {
 
 $out = Join-Path $target 'windows'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-$zipPath = Join-Path $out "Meeting-Minutes-Runner-$version.zip"
+$zipPath = Join-Path $out "Meeting-Assistant-Minutes-$version.zip"
 $staging = Join-Path $out ("package-staging-" + [Guid]::NewGuid().ToString('N'))
 $tempZip = $zipPath + '.tmp'
 New-Item -ItemType Directory -Force -Path $staging | Out-Null
 try {
     Copy-Item -LiteralPath $runner -Destination (Join-Path $staging 'meeting-minutes-runner.exe')
     Copy-Item -LiteralPath $watch -Destination (Join-Path $staging 'meeting-minutes-runner-watch.exe')
+    Copy-Item -LiteralPath $minutes -Destination (Join-Path $staging 'meeting-minutes.exe')
     Copy-Item -LiteralPath $assistant -Destination (Join-Path $staging 'meeting-assistant.exe')
     $stagedHash = (Get-FileHash -LiteralPath (Join-Path $staging 'meeting-assistant.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($stagedHash -ne $expected) {
@@ -105,6 +107,7 @@ try {
         foreach ($name in @(
             'meeting-minutes-runner.exe',
             'meeting-minutes-runner-watch.exe',
+            'meeting-minutes.exe',
             'meeting-assistant.exe',
             'Setup.cmd'
         )) {

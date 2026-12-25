@@ -104,6 +104,13 @@ pub struct FilesConfig {
     pub allow_delete_recording: bool,
 }
 
+impl FilesConfig {
+    /// Whether the files stage runs: a replacement script, or settings for the bundled files program.
+    pub fn enabled(&self) -> bool {
+        self.stage.script.is_some() || !self.stage.settings.is_empty()
+    }
+}
+
 impl<'de> Deserialize<'de> for FilesConfig {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
         use serde::de::Error as _;
@@ -153,8 +160,10 @@ impl<'de> Deserialize<'de> for FilesConfig {
             if network.is_some() {
                 return Err(D::Error::custom("files.network: requires files.script"));
             }
-            if allow_delete_recording.is_some() {
-                return Err(D::Error::custom("files.allow_delete_recording: requires files.script"));
+            if allow_delete_recording.is_some() && settings.is_empty() {
+                return Err(D::Error::custom(
+                    "files.allow_delete_recording: requires files.script or files.settings",
+                ));
             }
         }
         Ok(FilesConfig {
@@ -296,8 +305,10 @@ impl ProcessingConfig {
         if self.files.network && self.files.stage.script.is_none() {
             return Err(Error::new("files.network: requires files.script"));
         }
-        if self.files.allow_delete_recording && self.files.stage.script.is_none() {
-            return Err(Error::new("files.allow_delete_recording: requires files.script"));
+        if self.files.allow_delete_recording && !self.files.enabled() {
+            return Err(Error::new(
+                "files.allow_delete_recording: requires files.script or files.settings",
+            ));
         }
         for (stage, read) in [
             ("generate", &self.generate.read),
@@ -331,6 +342,9 @@ impl ProcessingConfig {
                 )));
             }
             self.destination_options = options;
+        }
+        if self.files.stage.script.is_none() {
+            parse_files_settings(&self.files, &self.destinations)?;
         }
         Ok(())
     }
@@ -556,6 +570,69 @@ fn parse_destination_settings(settings: &Map<String, Value>) -> Result<Destinati
         path: parsed.path,
         copy_recording: parsed.copy_recording.unwrap_or(false),
     })
+}
+
+const FILES_SOURCES: &[&str] = &["report", "transcript", "recording_copy"];
+
+/// Checks the bundled files program's settings when the configuration is read, before any recording.
+fn parse_files_settings(files: &FilesConfig, destinations: &BTreeMap<String, String>) -> Result<()> {
+    let settings = &files.stage.settings;
+    for (key, value) in settings {
+        match key.as_str() {
+            "place" => {
+                let places = value
+                    .as_array()
+                    .ok_or_else(|| Error::new("files.settings.place: expected a list of tables"))?;
+                for (index, place) in places.iter().enumerate() {
+                    let at = format!("files.settings.place[{index}]");
+                    let place = place
+                        .as_object()
+                        .ok_or_else(|| Error::new(format!("{at}: expected a table")))?;
+                    if let Some(other) = place
+                        .keys()
+                        .find(|key| !["source", "destination", "path"].contains(&key.as_str()))
+                    {
+                        return Err(Error::new(format!("{at}: unknown key {other:?}")));
+                    }
+                    let text = |key: &str| {
+                        place
+                            .get(key)
+                            .and_then(Value::as_str)
+                            .ok_or_else(|| Error::new(format!("{at}.{key}: expected a string")))
+                    };
+                    let source = text("source")?;
+                    if !FILES_SOURCES.contains(&source) {
+                        return Err(Error::new(format!(
+                            "{at}.source: expected one of {}",
+                            FILES_SOURCES.join(", ")
+                        )));
+                    }
+                    let destination = text("destination")?;
+                    if destination != RECORDINGS && !destinations.contains_key(destination) {
+                        return Err(Error::new(format!(
+                            "{at}.destination: unknown destination {destination:?}"
+                        )));
+                    }
+                    validate_destination_pattern(text("path")?)
+                        .map_err(|error| Error::new(format!("{at}.path: {error}")))?;
+                }
+            }
+            "delete_recording" => {
+                let delete = value
+                    .as_bool()
+                    .ok_or_else(|| Error::new("files.settings.delete_recording: expected a boolean"))?;
+                if delete && !files.allow_delete_recording {
+                    return Err(Error::new(
+                        "files.settings.delete_recording: requires files.allow_delete_recording = true",
+                    ));
+                }
+            }
+            other => {
+                return Err(Error::new(format!("files.settings: unknown key {other:?}")));
+            }
+        }
+    }
+    Ok(())
 }
 
 const DESTINATION_TOKENS: &[&str] = &["year", "month", "day", "app", "stem", "suffix"];
@@ -1515,6 +1592,100 @@ mod tests {
                 .to_string();
             assert!(error.contains("files") && error.contains(key), "{error}");
         }
+    }
+
+    fn files_config(value: Value) -> Result<ProcessingConfig> {
+        let mut processing: ProcessingConfig =
+            serde_json::from_value(value).map_err(|error| Error::new(error.to_string()))?;
+        let config = Config::new(
+            Some("/rec".into()),
+            "A".into(),
+            "2026-11-29".into(),
+            "/c".into(),
+            "/p".into(),
+        );
+        processing.validate(Path::new("/"), &config, "/rec")?;
+        Ok(processing)
+    }
+
+    #[test]
+    fn bundled_files_settings_turn_the_stage_on_and_are_checked_when_read() {
+        assert!(!files_config(serde_json::json!({})).unwrap().files.enabled());
+        let processing = files_config(serde_json::json!({
+            "destinations": {"archive": "/archive"},
+            "files": {
+                "allow_delete_recording": true,
+                "settings": {
+                    "place": [
+                        {"source": "transcript", "destination": "archive", "path": "{year}/{stem}.transcript{suffix}"},
+                        {"source": "report", "destination": "recordings", "path": "{stem}.copy{suffix}"}
+                    ],
+                    "delete_recording": true
+                }
+            }
+        }))
+        .unwrap();
+        assert!(processing.files.enabled());
+        assert!(processing.files.stage.script.is_none());
+        assert!(processing.files.allow_delete_recording);
+        assert_eq!(processing.replacement_key(), None);
+
+        for (settings, allow, expected) in [
+            (serde_json::json!({"tone": "brief"}), false, "tone"),
+            (serde_json::json!({"place": {"source": "report"}}), false, "list"),
+            (
+                serde_json::json!({"place": [{"source": "audio", "destination": "archive", "path": "x"}]}),
+                false,
+                "source",
+            ),
+            (
+                serde_json::json!({"place": [{"source": "report", "destination": "missing", "path": "x"}]}),
+                false,
+                "missing",
+            ),
+            (
+                serde_json::json!({"place": [{"source": "report", "destination": "archive", "path": "../x"}]}),
+                false,
+                "..",
+            ),
+            (
+                serde_json::json!({"place": [{"source": "report", "destination": "archive", "path": "{bogus}"}]}),
+                false,
+                "bogus",
+            ),
+            (
+                serde_json::json!({"place": [{"source": "report", "destination": "archive"}]}),
+                false,
+                "path",
+            ),
+            (
+                serde_json::json!({"place": [{"source": "report", "destination": "archive", "path": "x", "mode": 1}]}),
+                false,
+                "mode",
+            ),
+            (serde_json::json!({"delete_recording": "yes"}), true, "boolean"),
+            (
+                serde_json::json!({"delete_recording": true}),
+                false,
+                "allow_delete_recording",
+            ),
+        ] {
+            let mut files = serde_json::json!({"settings": settings});
+            if allow {
+                files["allow_delete_recording"] = serde_json::json!(true);
+            }
+            let error = files_config(serde_json::json!({"destinations": {"archive": "/archive"}, "files": files}))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("files.settings") && error.contains(expected),
+                "{expected}: {error}"
+            );
+        }
+        let error = files_config(serde_json::json!({"files": {"settings": {"place": []}, "network": true}}))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("files.network"), "{error}");
     }
 
     fn temp_dir(prefix: &str) -> PathBuf {

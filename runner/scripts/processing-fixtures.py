@@ -180,7 +180,8 @@ def windows_broker_call(args, prompt, instructions, template, markdown, workspac
     server = mcp["mcpServers"]["meeting_report"]
     assert server.get("env", {}).get("NoDefaultCurrentDirectoryInExePath") == "1", server
     command = [server["command"], *server["args"]]
-    assert server["args"][:1] == ["stage2-mcp"], server
+    assert server["args"][:1] == ["broker"], server
+    assert Path(server["command"]).name == "meeting-minutes.exe", server
     assert Path(server["args"][1]).is_file(), server
     source = json.loads((workspace / "asr_participants.json").read_text(encoding="utf-8"))
     text = source["chunks"][0]["text"]
@@ -239,6 +240,7 @@ def windows_broker_call(args, prompt, instructions, template, markdown, workspac
 def fake_claude(args):
     witness("stub Claude")
     assert "MMR_STANDARD_GENERATE" not in os.environ
+    assert "MMR_MINUTES_PLAN" not in os.environ
     assert {"--restricted", "--strict-mcp-config", "--no-session-persistence"} <= set(args)
     assert argument(args, "--permission-mode") == "dontAsk"
     assert argument(args, "--output-format") == "json"

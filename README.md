@@ -61,7 +61,7 @@ No builds are published. `packaging\windows\build.ps1` makes the executable and 
 
 ## Turn recordings into minutes
 
-The recorder itself does not transcribe or summarize. Separate programs in [`runner/`](runner/README.md) do: a runner watches the recordings folder and, for each new meeting, starts transcription (local speech recognition in Python), then the minutes (Claude Code with the `meeting-report` skill), then places the report beside the recording. Each step can be replaced by a script of your own, file operations such as saving a copy, uploading or moving a recording to the trash can be added by script, and a minutes template is provided. Minutes send the transcript and screen frames to Anthropic through Claude Code; transcription stays on the machine. See [the runner's README](runner/README.md).
+The recorder itself does not transcribe or summarize. Separate programs in [`runner/`](runner/README.md) do: a runner watches the recordings folder and, for each new meeting, starts transcription (local speech recognition in Python), then the minutes (Claude Code with the `meeting-report` skill), then places the report beside the recording. Each step is a program of its own and can be replaced by a script of your own. File operations such as saving a copy or moving a recording to the trash can be added in the settings, and uploads by a script. A minutes template is provided. Minutes send the transcript and screen frames to Anthropic through Claude Code; transcription stays on the machine. See [the runner's README](runner/README.md).
 
 ## What to expect
 

@@ -1,4 +1,4 @@
-# Meeting minutes runner: development guidance
+# Meeting Assistant minutes runner: development guidance
 
 Write all documentation, code comments, identifiers, log and error messages and test names in English. Respond to the user in the language they ask for.
 
@@ -6,16 +6,17 @@ Read [README.md](README.md) and the decisions under `docs/adr/` before changing 
 
 ## Programs in this repository
 
-- This folder is the runner (`src/`), a Cargo project of its own, with the `meeting-report` skill it runs (`skill/meeting-report`). The rest of this file is about them. Run its checks from this folder.
+- This folder is the part of Meeting Assistant that turns recordings into minutes: the runner (`src/`), a Cargo project of its own, and the programs it starts for each step, the `meeting-report` skill's `processing/` programs (`skill/meeting-report`) and, on Windows, the minutes program `meeting-minutes` (`src/minutes.rs`). The rest of this file is about them. Run its checks from this folder.
 - The recorder is the rest of the repository (`../crates`, `../extension`), with its own dependencies, documents and checks; [its AGENTS.md](../AGENTS.md) governs changes there.
 - The recorder holds no transcription or minutes code, and the runner does not build or link the recorder. The runner starts the recorder only as another program: `--show-paths` to learn the recordings folder, and on Windows `setup` runs the packaged recorder's own `--install`. Recordings reach the runner only through the recordings folder. Keep it that way.
 
 ## Code
 
 - The runner is Rust (`src/`). Keep its dependencies to `serde`, `serde_json` and `libc` unless a decision says otherwise. `windows-sys` is allowed for `cfg(windows)` only, by [the Windows backend decision](docs/adr/adr-20261218-use-windows-sys-for-the-windows-backend.md); add no other dependency.
+- Each step is a program of its own that answers one version 1 request and can be run alone ([the decision](docs/adr/adr-20261225-run-each-step-as-a-program-of-its-own.md)). The programs decide; only the runner writes into destinations or moves a recording to the trash.
 - Code that decides is separate from code that acts.
   - `time`, `decide`, `state`, `stages` and `runner` are pure, or act only through the `System` trait. Test them with the fake system in `runner.rs`.
-  - `system` is the real system, with its stage methods in `processing`. Operations that depend on the operating system sit in `platform`, selected at compile time: `platform/unix` for macOS and Linux, and `platform/windows` for Windows transcription. The clock, processes, the lock, the LaunchAgent or installation and directory handles sit there, while `files`, `log`, `config`, `skill` and `cli` act on the machine.
+  - `system` is the real system, with its stage methods in `processing`. Operations that depend on the operating system sit in `platform`, selected at compile time: `platform/unix` for macOS and Linux, and `platform/windows` for Windows transcription. The clock, processes, the lock, the LaunchAgent or installation and directory handles sit there, while `files`, `log`, `config`, `skill`, `cli` and the Windows minutes program `minutes` act on the machine.
 - The settings and state files are read by the installed runner. A change to their layout must still read the files it finds.
 - Stage 2 can write anything in its job folder. Code that reads or moves what is there must not follow links, wait on a pipe or trust a hard link. `tests/mac.rs` and the tests in `src/platform/unix/directory.rs` cover those cases; `tests/windows.rs` covers junctions and hard links on Windows.
 - Stage 1 runs unconfined. It must never start on a job folder that stage 2 may have written in.

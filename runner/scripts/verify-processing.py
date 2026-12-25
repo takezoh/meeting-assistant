@@ -682,6 +682,60 @@ class StandardScripts(unittest.TestCase):
                 self.assertEqual(error["code"], "invalid_request")
                 self.assertIn(expected, error["message"])
 
+    def files_plan(self, settings, transcript=True, recording="2026-01-02_10-00-00_GoogleMeet.mp4"):
+        # The input paths do not exist: the files program decides from the request alone.
+        meeting = {"id": "fixture", "started_at": "2026-01-02T10:00:00Z", "duration_ms": 360000,
+                   "recording_filename": recording, "application": "GoogleMeet"}
+        return self.call("files", {
+            "settings": settings, "meeting": meeting,
+            "report": {"path": str(self.root / "missing" / "report.md"), "filename": "report.md",
+                       "media_type": "text/markdown", "size_bytes": 12, "metadata": {},
+                       "destination": "recordings", "placed_path": str(self.root / "missing" / "placed.md")},
+            "transcript": {"path": str(self.root / "missing" / "transcript.json")} if transcript else None,
+            "recording": {"path": str(self.root / "missing" / recording), "filename": recording,
+                          "size_bytes": 3, "sha256": "ab" * 32},
+            "destinations": [{"id": "recordings", "label": "Recordings"}, {"id": "archive", "label": "archive"}],
+        })
+
+    def test_files_program_turns_its_settings_into_actions_without_reading_the_inputs(self):
+        run = self.files_plan({
+            "place": [
+                {"source": "report", "destination": "archive", "path": "{year}/{month}/{stem}{suffix}"},
+                {"source": "transcript", "destination": "archive", "path": "{stem}.transcript{suffix}"},
+                {"source": "recording_copy", "destination": "archive", "path": "{app}/{stem}{suffix}"},
+            ],
+            "delete_recording": True,
+        })
+        self.assertEqual(self.result(run, "files"), {"actions": [
+            {"op": "place", "source": "report", "destination": "archive",
+             "path": "2026/01/2026-01-02_10-00-00_GoogleMeet.md"},
+            {"op": "place", "source": "transcript", "destination": "archive",
+             "path": "2026-01-02_10-00-00_GoogleMeet.transcript.json"},
+            {"op": "place", "source": "recording_copy", "destination": "archive",
+             "path": "GoogleMeet/2026-01-02_10-00-00_GoogleMeet.mp4"},
+            {"op": "delete", "target": "recording", "sha256": "ab" * 32},
+        ]})
+        self.assertEqual(self.result(self.files_plan({}), "files"), {"actions": []})
+
+    def test_files_program_refuses_unknown_settings_sources_destinations_and_a_missing_transcript(self):
+        cases = [
+            ({"tone": "brief"}, True, "unknown files setting"),
+            ({"place": {"source": "report"}}, True, "list"),
+            ({"place": [{"source": "audio", "destination": "archive", "path": "x"}]}, True, "source"),
+            ({"place": [{"source": "report", "destination": "missing", "path": "x"}]}, True, "not available"),
+            ({"place": [{"source": "report", "destination": "archive", "path": "../x"}]}, True, ".."),
+            ({"place": [{"source": "report", "destination": "archive", "path": "x", "mode": 1}]}, True, "mode"),
+            ({"place": [{"source": "transcript", "destination": "archive", "path": "x"}]}, False, "transcript"),
+            ({"delete_recording": "yes"}, True, "delete_recording"),
+        ]
+        for settings, transcript, expected in cases:
+            with self.subTest(settings=settings):
+                run = self.files_plan(settings, transcript)
+                self.assertNotEqual(run.returncode, 0, run.stdout)
+                error = json.loads(run.stdout)["error"]
+                self.assertEqual(error["code"], "invalid_request")
+                self.assertIn(expected, error["message"])
+
     def test_transcription_settings_cover_the_asr_script_options(self):
         import ast
 
@@ -3058,6 +3112,53 @@ class RunnerIntegration(unittest.TestCase):
         self.check_report()
 
 
+    def test_bundled_files_program_places_the_transcript_and_a_report_copy(self):
+        self.write_processing("\n".join([
+            "[destinations]",
+            f"archive = {json.dumps(str(self.archive))}",
+            "",
+            "[[files.settings.place]]",
+            'source = "transcript"',
+            'destination = "archive"',
+            'path = "{stem}.transcript{suffix}"',
+            "",
+            "[[files.settings.place]]",
+            'source = "report"',
+            'destination = "archive"',
+            'path = "{stem}{suffix}"',
+        ]) + "\n")
+        if IS_WINDOWS:
+            self.enable_windows_stage2()
+        diagnostics = self.run_cli()
+        report = self.recording.with_suffix(".html")
+        self.assertTrue(report.is_file(), diagnostics)
+        placed = self.archive / (self.recording.stem + ".transcript.json")
+        self.assertTrue(placed.is_file(), diagnostics)
+        self.assertEqual(json.loads(placed.read_text(encoding="utf-8"))["version"], 1)
+        self.assertEqual((self.archive / report.name).read_bytes(), report.read_bytes())
+        self.assertEqual([path.name for path in self.archive.iterdir() if path.name.startswith(".mmr-")], [])
+        saved = json.loads((self.root / "state.json").read_text(encoding="utf-8"))
+        entry = saved["recordings"][self.recording.name]
+        self.assertEqual(entry["files"]["phase"], {"phase": "finished"})
+        self.assertEqual(entry["files"]["attempts"], 1)
+        self.assertTrue(self.recording.is_file())
+        self.assert_originals_unchanged()
+
+    def test_bundled_files_delete_without_permission_is_refused_before_any_recording(self):
+        self.write_processing("[files.settings]\ndelete_recording = true\n")
+        if IS_WINDOWS:
+            self.enable_windows_stage2()
+        run = self.invoke_cli(None, False)
+        output = run.stdout + run.stderr
+        self.assertNotEqual(run.returncode, 0, output)
+        self.assertIn("files.settings.delete_recording", output)
+        self.assertIn("files.allow_delete_recording", output)
+        self.assertEqual(self.stage_counts(), {})
+        self.assertFalse((self.root / "state.json").exists())
+        self.assertFalse((self.root / "jobs").exists())
+        self.assertTrue(self.recording.is_file())
+        self.assert_originals_unchanged()
+
     def test_files_script_places_transcript_and_records_upload(self):
         script = self.copy_documented_files_example()
         uploaded = "https://example.invalid/upload/fixture-meeting"
@@ -3652,6 +3753,7 @@ class RunnerIntegration(unittest.TestCase):
         self.assertTrue((support / "meeting-report" / "SKILL.md").is_file())
         program = support / "bin" / "meeting-minutes-runner.exe"
         self.assertTrue(program.is_file())
+        self.assertTrue((support / "bin" / "meeting-minutes.exe").is_file())
         config["notify"] = False
         config_path.write_text(json.dumps(config, indent=2), encoding="utf-8")
 

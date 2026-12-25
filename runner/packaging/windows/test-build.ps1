@@ -5,7 +5,7 @@
 .DESCRIPTION
     Compiles the stand-in meeting-assistant installer into a temporary folder, checks that a wrong
     SHA-256 is refused, builds the package with the right hash, and checks that the zip holds exactly
-    the four files and that meeting-assistant.exe is byte-for-byte unchanged. It never runs the
+    the five files and that meeting-assistant.exe is byte-for-byte unchanged. It never runs the
     recorder installer or the runner setup and writes no registry value.
 #>
 [CmdletBinding()]
@@ -101,14 +101,15 @@ try {
             'Setup.cmd',
             'meeting-assistant.exe',
             'meeting-minutes-runner-watch.exe',
-            'meeting-minutes-runner.exe'
+            'meeting-minutes-runner.exe',
+            'meeting-minutes.exe'
         )
         $actualSorted = (($names | Sort-Object) -join '|')
         $expectedSorted = (($expectedNames | Sort-Object) -join '|')
-        if ($names.Count -ne 4 -or $actualSorted -ne $expectedSorted) {
+        if ($names.Count -ne 5 -or $actualSorted -ne $expectedSorted) {
             throw "The zip entries were [$($names -join ', ')], expected [$($expectedNames -join ', ')]."
         }
-        Write-Host 'PASS zip holds the four files'
+        Write-Host 'PASS zip holds the five files'
 
         $extract = Join-Path $work 'extracted'
         New-Item -ItemType Directory -Force -Path $extract | Out-Null

@@ -48,12 +48,16 @@ pub struct WindowsClaudePlan {
     pub temp_dir: String,
     pub expected_report: String,
     pub media_type: String,
+    /// Where the broker records a fatal failure, outside the generator folder. The minutes program refuses the
+    /// attempt when it exists.
+    pub broker_failure: String,
 }
 
 /// Paths, profile and runtime copies used to write a Windows stage 2 plan.
 pub struct PlanInput<'a> {
     pub claude: &'a str,
-    pub runner: &'a str,
+    /// The minutes program, whose `broker` command serves Claude's one tool.
+    pub minutes_program: &'a str,
     pub skill: &'a str,
     pub generator_dir: &'a str,
     pub settings_file: &'a str,
@@ -251,8 +255,8 @@ pub fn write_plan(
         model,
         max_budget_usd,
     )?;
-    let runner = absolute_local_path("runner", input.runner)?;
-    let runner_text = runner.to_string_lossy().into_owned();
+    let program = absolute_local_path("minutes program", input.minutes_program)?;
+    let program_text = program.to_string_lossy().into_owned();
     Directory::open(Path::new(input.generator_dir)).context(|| "opening the generator folder".into())?;
     Directory::open(Path::new(input.skill)).context(|| "opening the installed skill folder".into())?;
     let settings_path = Path::new(input.settings_file);
@@ -290,8 +294,8 @@ pub fn write_plan(
     let mcp = json!({
         "mcpServers": {
             "meeting_report": {
-                "command": runner_text,
-                "args": ["stage2-mcp", input.context_file],
+                "command": program_text,
+                "args": ["broker", input.context_file],
                 "env": {"NoDefaultCurrentDirectoryInExePath": "1"}
             }
         }
@@ -307,6 +311,7 @@ pub fn write_plan(
         temp_dir,
         expected_report: join(input.generator_dir, options.format.report_name()),
         media_type: options.format.media_type().to_string(),
+        broker_failure: broker_failure_path(input.context_file),
     })
 }
 
@@ -672,6 +677,7 @@ struct Broker {
     profile: Profile,
     script_names: Vec<String>,
     fatal: bool,
+    fatal_reason: Option<String>,
 }
 
 impl Broker {
@@ -684,6 +690,7 @@ impl Broker {
             profile,
             script_names,
             fatal: false,
+            fatal_reason: None,
         }
     }
 
@@ -773,6 +780,7 @@ impl Broker {
             Err(failure) => {
                 if failure.fatal {
                     self.fatal = true;
+                    self.fatal_reason = Some(failure.message.clone());
                 }
                 Ok(json!({
                     "content": [{"type": "text", "text": failure.message}],
@@ -963,12 +971,28 @@ pub fn validate_probe_paths(venv_python: &str, python_base: &str, skill: &str) -
     Ok(())
 }
 
-/// Runs the stage2-mcp broker on stdio with the given context file.
+/// The file a broker writes when it stops on a fatal failure: beside its context, in the attempt and outside the
+/// generator folder that Claude can write.
+pub fn broker_failure_path(context_file: &str) -> String {
+    Path::new(context_file)
+        .with_file_name("stage2-broker-failure.txt")
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Checks the generator folder for links, reparse points and executable or script files, as the broker does after
+/// each call. The minutes program runs it again before it accepts a report.
+pub fn check_generator_folder(generator: &Path) -> Result<()> {
+    scan_folder(generator, 0)
+}
+
+/// Runs the broker on stdio with the given context file. A fatal failure is also written to
+/// [`broker_failure_path`] so that the minutes program refuses the attempt.
 pub fn run_broker(context_file: &str) -> u8 {
     let (context, profile) = match load_context(context_file) {
         Ok(loaded) => loaded,
         Err(error) => {
-            eprintln!("stage2-mcp: {error}");
+            eprintln!("broker: {error}");
             return 2;
         }
     };
@@ -981,7 +1005,7 @@ pub fn run_broker(context_file: &str) -> u8 {
         let frame = match read_frame(&mut reader, MAX_MESSAGE) {
             Ok(frame) => frame,
             Err(error) => {
-                eprintln!("stage2-mcp: reading stdin: {error}");
+                eprintln!("broker: reading stdin: {error}");
                 return 1;
             }
         };
@@ -1002,16 +1026,23 @@ pub fn run_broker(context_file: &str) -> u8 {
             let line = match serde_json::to_string(&response) {
                 Ok(line) => line,
                 Err(error) => {
-                    eprintln!("stage2-mcp: encoding response: {error}");
+                    eprintln!("broker: encoding response: {error}");
                     return 1;
                 }
             };
             if let Err(error) = writeln!(writer, "{line}").and_then(|()| writer.flush()) {
-                eprintln!("stage2-mcp: writing stdout: {error}");
+                eprintln!("broker: writing stdout: {error}");
                 return 1;
             }
         }
         if broker.fatal {
+            let reason = broker
+                .fatal_reason
+                .clone()
+                .unwrap_or_else(|| "the broker stopped on a fatal failure".into());
+            if let Err(error) = fs::write(broker_failure_path(context_file), &reason) {
+                eprintln!("broker: recording the failure: {error}");
+            }
             return 1;
         }
     }

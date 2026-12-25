@@ -102,10 +102,6 @@ pub enum Command {
     },
     Uninstall,
     Help,
-    #[cfg(windows)]
-    Stage2Mcp {
-        context: String,
-    },
 }
 
 pub fn main(args: &[String]) -> u8 {
@@ -193,10 +189,6 @@ pub fn parse(args: &[String]) -> std::result::Result<Command, String> {
             assistant: options.value("--assistant")?,
         },
         "uninstall" => Command::Uninstall,
-        #[cfg(windows)]
-        "stage2-mcp" => Command::Stage2Mcp {
-            context: options.positional("the broker context file")?,
-        },
         "help" | "-h" | "--help" => Command::Help,
         other => return Err(format!("unknown command {other}")),
     };
@@ -215,8 +207,6 @@ fn execute(command: Command) -> u8 {
         Command::Uninstall => uninstall(),
         Command::Status { config } => status(config),
         Command::Run { verbose, config } => load_run(config, None, verbose),
-        #[cfg(windows)]
-        Command::Stage2Mcp { context } => Ok(platform::windows::stage2::run_broker(&context)),
         Command::RunOne {
             recording,
             config,
@@ -790,15 +780,21 @@ fn install_windows(args: &InstallArgs) -> Result<u8> {
         .parent()
         .map(|folder| join(&folder.to_string_lossy(), "meeting-minutes-runner-watch.exe"))
         .unwrap_or_default();
+    let source_minutes = current
+        .parent()
+        .map(|folder| join(&folder.to_string_lossy(), platform::windows::MINUTES_PROGRAM))
+        .unwrap_or_default();
     let layout = Layout {
         config_path: path,
         skill_dir: platform::installed_skill(),
         installed_program: platform::installed_program(),
         installed_watch: platform::windows::installed_watch_program(),
+        installed_minutes: platform::windows::installed_minutes_program(),
         runner_lock: config.lock_file.clone(),
         support_dir: platform::support_dir(),
         source_program,
         source_watch,
+        source_minutes,
     };
     let lane = LaneSetup {
         skill_venv_python: config.venv_python.clone(),
@@ -937,10 +933,12 @@ fn uninstall_windows() -> Result<u8> {
         skill_dir: platform::installed_skill(),
         installed_program: platform::installed_program(),
         installed_watch: platform::windows::installed_watch_program(),
+        installed_minutes: platform::windows::installed_minutes_program(),
         runner_lock,
         support_dir: support,
         source_program: String::new(),
         source_watch: String::new(),
+        source_minutes: String::new(),
     };
     let mut port = SystemPort {
         watch_lock: platform::windows::watch_lock_path(),

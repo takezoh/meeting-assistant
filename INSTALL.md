@@ -72,6 +72,10 @@ A browser normally lets an extension capture a tab only after the user invokes t
 
 The extension is active on Google Meet, Microsoft Teams, Zoom, Webex, Slack, Whereby and Jitsi Meet; the exact URL patterns are in `extension/manifest.json`.
 
+## Minutes from recordings (optional)
+
+Meeting Assistant can also transcribe each finished meeting and write its minutes. Those programs are installed apart from the recorder and only read the recordings folder. On Windows, unpack the `Meeting-Assistant-Minutes-<version>.zip` package into a folder of its own and open `Setup.cmd`; it also installs the recorder it carries when the installed one differs. It transcribes by default and writes minutes only after you opt in. Minutes send the transcript and screen frames to Anthropic through Claude Code. See [Install](runner/README.md#install) and [Install from the package](runner/README.md#install-from-the-package).
+
 ## Where things are kept
 
 | Item | Location |

@@ -109,6 +109,36 @@ pub fn installed_watch_program() -> String {
     join(&support_dir(), r"bin\meeting-minutes-runner-watch.exe")
 }
 
+/// The file name of the minutes program, installed beside the runner.
+pub const MINUTES_PROGRAM: &str = "meeting-minutes.exe";
+
+pub fn installed_minutes_program() -> String {
+    join(&support_dir(), &format!(r"bin\{MINUTES_PROGRAM}"))
+}
+
+/// The minutes program beside this program: the installed one beside the installed runner, or the one the same
+/// build made. Debug-build tests run from `target\debug\deps`, so there it is also looked for one folder up.
+pub fn minutes_program() -> Result<PathBuf> {
+    let current = std::env::current_exe().context(|| "finding this program".into())?;
+    let folder = current
+        .parent()
+        .ok_or_else(|| Error::new("this program has no folder"))?;
+    let beside = folder.join(MINUTES_PROGRAM);
+    if beside.is_file() {
+        return plain_path(beside);
+    }
+    #[cfg(debug_assertions)]
+    if let Some(up) = folder.parent().map(|parent| parent.join(MINUTES_PROGRAM))
+        && up.is_file()
+    {
+        return plain_path(up);
+    }
+    Err(Error::new(format!(
+        "the minutes program {} is missing; install again",
+        beside.display()
+    )))
+}
+
 pub fn installed_skill() -> String {
     join(&support_dir(), "meeting-report")
 }
@@ -475,9 +505,7 @@ pub fn claude_plan(
     let context_file = join(&attempt_text, "stage2-context.json");
     let cache_dir = join(&attempt_text, "cache");
     Directory::ensure(Path::new(&cache_dir))?;
-    let exe = std::env::current_exe().context(|| "finding this program".into())?;
-    let exe = plain_path(exe)?;
-    let runner = exe.to_string_lossy().into_owned();
+    let minutes = minutes_program()?.to_string_lossy().into_owned();
     let timeout_secs = ((config.stage2_timeout_min * 60.0).round() as u64).clamp(1, 24 * 60 * 60);
     let prompt = stages::stage2_prompt_windows(
         job,
@@ -494,7 +522,7 @@ pub fn claude_plan(
     );
     let input = stage2::PlanInput {
         claude: &config.claude,
-        runner: &runner,
+        minutes_program: &minutes,
         skill,
         generator_dir: job,
         settings_file,

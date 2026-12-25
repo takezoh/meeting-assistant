@@ -328,7 +328,7 @@ mod windows_probe {
     }
 
     fn runner_program() -> Result<String, Box<dyn std::error::Error>> {
-        if let Ok(path) = std::env::var("MMR_STAGE2_RUNNER") {
+        if let Ok(path) = std::env::var("MMR_STAGE2_MINUTES") {
             let candidate = Path::new(&path);
             if candidate.is_file() {
                 let canonical = fs::canonicalize(candidate)?;
@@ -340,14 +340,14 @@ mod windows_probe {
         if let Some(candidate) = current
             .parent()
             .and_then(Path::parent)
-            .map(|folder| folder.join("meeting-minutes-runner.exe"))
+            .map(|folder| folder.join("meeting-minutes.exe"))
             .filter(|path| path.is_file())
         {
             let canonical = fs::canonicalize(candidate)?;
             let plain = platform::plain_path(canonical)?;
             return Ok(plain.to_string_lossy().into_owned());
         }
-        Err("meeting-minutes-runner.exe was not found beside the example build; run `cargo build --bin meeting-minutes-runner` or set MMR_STAGE2_RUNNER".into())
+        Err("meeting-minutes.exe was not found beside the example build; run `cargo build --bin meeting-minutes` or set MMR_STAGE2_MINUTES".into())
     }
 
     fn python_home(python: &str) -> Result<String, Box<dyn std::error::Error>> {
@@ -610,7 +610,7 @@ Do not retry a refused step another way. The run_script tool is the MCP tool mcp
         };
         let input = PlanInput {
             claude,
-            runner: &runner,
+            minutes_program: &runner,
             skill,
             generator_dir: &job,
             settings_file: &settings_file,

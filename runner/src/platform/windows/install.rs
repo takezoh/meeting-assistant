@@ -30,10 +30,13 @@ pub struct Layout {
     pub skill_dir: String,
     pub installed_program: String,
     pub installed_watch: String,
+    /// The minutes program, installed beside the runner.
+    pub installed_minutes: String,
     pub runner_lock: String,
     pub support_dir: String,
     pub source_program: String,
     pub source_watch: String,
+    pub source_minutes: String,
 }
 
 pub struct Done {
@@ -138,6 +141,12 @@ pub fn install_with_lanes(
             lines: vec![format!("Missing: {}", layout.source_program)],
         });
     }
+    if !Path::new(&layout.source_minutes).is_file() {
+        return Ok(Done {
+            code: 2,
+            lines: vec![format!("Missing: {}", layout.source_minutes)],
+        });
+    }
     let _lock = match platform::take_lock(&layout.runner_lock)? {
         Some(lock) => lock,
         None => {
@@ -194,9 +203,14 @@ pub fn install_with_lanes(
         &layout.installed_watch,
         &layout.support_dir,
     )?;
+    files::place_program(
+        Path::new(&layout.source_minutes),
+        &layout.installed_minutes,
+        &layout.support_dir,
+    )?;
     lines.push(format!(
-        "Installed {} and {} and the skill in {}.",
-        layout.installed_program, layout.installed_watch, layout.skill_dir
+        "Installed {}, {} and {} and the skill in {}.",
+        layout.installed_program, layout.installed_watch, layout.installed_minutes, layout.skill_dir
     ));
     let mut lane_failure: Option<String> = None;
     if let Some(lane) = lane {
@@ -327,7 +341,11 @@ pub fn uninstall(layout: &Layout, port: &mut dyn WatchPort) -> Result<Done> {
         Err(error) => (false, Some(error.to_string())),
     };
     let mut leftovers = Vec::new();
-    for program in [&layout.installed_program, &layout.installed_watch] {
+    for program in [
+        &layout.installed_program,
+        &layout.installed_watch,
+        &layout.installed_minutes,
+    ] {
         if let Some(leftover) = platform::remove_program(program, &layout.support_dir)? {
             leftovers.push(leftover);
         }
@@ -340,7 +358,7 @@ pub fn uninstall(layout: &Layout, port: &mut dyn WatchPort) -> Result<Done> {
         let _ = fs::remove_dir(folder);
     }
     let mut lines =
-        vec!["Removed the watcher, its logon entry, both programs and the skill, if they were there.".into()];
+        vec!["Removed the watcher, its logon entry, the programs and the skill, if they were there.".into()];
     if removed_lane {
         lines.push(
             "Removed the AppContainer profile, its read grants, the runtime copies and the self-check record.".into(),
@@ -474,18 +492,22 @@ mod tests {
             fs::create_dir_all(&support).unwrap();
             let source_program = tmp.path("source/meeting-minutes-runner.exe");
             let source_watch = tmp.path("source/meeting-minutes-runner-watch.exe");
+            let source_minutes = tmp.path("source/meeting-minutes.exe");
             fs::create_dir_all(tmp.path("source")).unwrap();
             fs::write(&source_program, b"main program").unwrap();
             fs::write(&source_watch, b"watch program").unwrap();
+            fs::write(&source_minutes, b"minutes program").unwrap();
             let layout = Layout {
                 config_path: crate::stages::join(&support, "config.json"),
                 skill_dir: crate::stages::join(&support, "meeting-report"),
                 installed_program: crate::stages::join(&support, "bin/meeting-minutes-runner.exe"),
                 installed_watch: crate::stages::join(&support, "bin/meeting-minutes-runner-watch.exe"),
+                installed_minutes: crate::stages::join(&support, "bin/meeting-minutes.exe"),
                 runner_lock: crate::stages::join(&support, "runner.lock"),
                 support_dir: support,
                 source_program,
                 source_watch,
+                source_minutes,
             };
             let mut config = Config::new(
                 Some(tmp.path("recordings")),

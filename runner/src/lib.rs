@@ -1,4 +1,4 @@
-//! Turns finished meeting-assistant recordings into minutes without being asked. See README.md.
+//! The runner of Meeting Assistant: turns finished recordings into minutes without being asked. See README.md.
 //!
 //! Deciding code is pure, or acts only through [`runner::System`]: `time`, `decide`, `state`, `stages` and
 //! `runner`. Acting code: `system` (the real system), `processing` (its stage methods), `platform` (operations
@@ -10,6 +10,7 @@ pub mod decide;
 pub mod error;
 pub mod files;
 pub mod log;
+pub mod minutes;
 pub mod platform;
 mod processing;
 pub mod protocol;

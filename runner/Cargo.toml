@@ -2,7 +2,7 @@
 name = "meeting-minutes-runner"
 version = "0.1.0"
 edition = "2024"
-description = "Turns finished meeting-assistant recordings into transcripts and minutes"
+description = "The part of Meeting Assistant that turns finished recordings into transcripts and minutes"
 publish = false
 
 # Its own workspace: the runner is built apart from the recorder's workspace at the repository root.
@@ -38,6 +38,11 @@ windows-sys = { version = "0.61", features = [
 [[bin]]
 name = "meeting-minutes-runner-watch"
 path = "src/watch_main.rs"
+
+# The bundled minutes program on Windows, a program of its own (the generate stage and Claude's tool broker).
+[[bin]]
+name = "meeting-minutes"
+path = "src/minutes_main.rs"
 
 [[example]]
 name = "stage2-probe"

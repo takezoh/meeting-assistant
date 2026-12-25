@@ -865,6 +865,10 @@ fn setup_checks_then_installs_without_arming_while_tools_are_missing() {
         fs::read(join(&support, "bin/meeting-minutes-runner-watch.exe")).unwrap(),
         fs::read(env!("CARGO_BIN_EXE_meeting-minutes-runner-watch")).unwrap()
     );
+    assert_eq!(
+        fs::read(join(&support, "bin/meeting-minutes.exe")).unwrap(),
+        fs::read(env!("CARGO_BIN_EXE_meeting-minutes")).unwrap()
+    );
     assert!(
         !Path::new(&join(&support, "logs")).exists(),
         "setup wrote logs while waiting"
@@ -2842,8 +2846,8 @@ impl BrokerFixture {
 }
 
 fn run_broker(context: &str, input: &str) -> (Option<std::process::ExitStatus>, Vec<serde_json::Value>, String) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_meeting-minutes-runner"))
-        .args(["stage2-mcp", context])
+    let mut child = Command::new(env!("CARGO_BIN_EXE_meeting-minutes"))
+        .args(["broker", context])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -3383,7 +3387,11 @@ fn windows_claude_plan_is_gated_and_writes_its_files_outside_the_generator() {
         assert_eq!(fs::read_to_string(&plan.settings_file).unwrap(), "{}\n");
         let mcp: serde_json::Value = serde_json::from_str(&fs::read_to_string(&plan.mcp_config).unwrap()).unwrap();
         let server = &mcp["mcpServers"]["meeting_report"];
-        assert_eq!(server["args"][0], "stage2-mcp");
+        assert_eq!(server["args"][0], "broker");
+        assert!(
+            server["command"].as_str().unwrap().ends_with("meeting-minutes.exe"),
+            "{server}"
+        );
         assert_eq!(server["env"]["NoDefaultCurrentDirectoryInExePath"], "1");
         let context_path = server["args"][1].as_str().unwrap();
         let context: serde_json::Value = serde_json::from_str(&fs::read_to_string(context_path).unwrap()).unwrap();

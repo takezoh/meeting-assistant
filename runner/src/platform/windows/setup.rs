@@ -91,6 +91,11 @@ fn source_watch_program() -> Option<PathBuf> {
     Some(current.parent()?.join("meeting-minutes-runner-watch.exe"))
 }
 
+fn source_minutes_program() -> Option<PathBuf> {
+    let current = std::env::current_exe().ok()?;
+    Some(current.parent()?.join(platform::windows::MINUTES_PROGRAM))
+}
+
 fn runner_installed(config: &Option<Config>) -> bool {
     if config.is_none() {
         return false;
@@ -103,9 +108,14 @@ fn runner_installed(config: &Option<Config>) -> bool {
     let Some(source_watch) = source_watch_program() else {
         return false;
     };
+    let Some(source_minutes) = source_minutes_program() else {
+        return false;
+    };
+    let minutes = PathBuf::from(platform::windows::installed_minutes_program());
     skill::check(&platform::installed_skill()).is_ok()
         && files_equal(&current, &program)
         && files_equal(&source_watch, &watch)
+        && files_equal(&source_minutes, &minutes)
 }
 
 fn assistant_install_command(path: &str) -> Command {
@@ -315,15 +325,20 @@ impl SetupPort for WindowsSetup {
         let source_watch = source_watch_program()
             .map(|path| path.to_string_lossy().into_owned())
             .unwrap_or_default();
+        let source_minutes = source_minutes_program()
+            .map(|path| path.to_string_lossy().into_owned())
+            .unwrap_or_default();
         let layout = Layout {
             config_path: path,
             skill_dir: platform::installed_skill(),
             installed_program: platform::installed_program(),
             installed_watch: platform::windows::installed_watch_program(),
+            installed_minutes: platform::windows::installed_minutes_program(),
             runner_lock: config.lock_file.clone(),
             support_dir: platform::support_dir(),
             source_program,
             source_watch,
+            source_minutes,
         };
         let mut port = SystemPort {
             watch_lock: platform::windows::watch_lock_path(),
